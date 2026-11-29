@@ -48,6 +48,8 @@ test('devices are scoped to the authenticated user', function () {
 });
 
 test('a device created through the app belongs to the current user', function () {
+    config(['whatsapp.base_url' => 'http://gowa.test']);
+
     Http::fake([
         'http://gowa.test/devices' => Http::response([
             'code' => 'SUCCESS',
