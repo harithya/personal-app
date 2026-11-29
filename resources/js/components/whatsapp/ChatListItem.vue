@@ -71,6 +71,8 @@ onBeforeUnmount(() => observer?.disconnect());
     <component
         :is="props.href ? Link : 'button'"
         :href="props.href"
+        :preserve-scroll="props.href ? true : undefined"
+        :preserve-state="props.href ? true : undefined"
         :type="props.href ? undefined : 'button'"
         :class="
             cn(

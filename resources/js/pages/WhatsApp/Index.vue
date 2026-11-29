@@ -816,7 +816,7 @@ function onPaste(event: ClipboardEvent): void {
                                     message.is_outgoing ? 'rounded-br-sm bg-primary text-primary-foreground' : 'rounded-bl-sm bg-muted text-foreground',
                                     isMediaMessage(message) && message.type !== 'document' ? 'w-72' : '',
                                 ]"
-                                class="max-w-[75%] rounded-2xl px-3 py-2">
+                                class="max-w-[75%] min-w-0 rounded-2xl px-3 py-2 break-words">
                                 <template v-if="message.type === 'image' || message.type === 'sticker'">
                                     <button v-if="mediaUrl(message) && !failedMedia.has(message.id)" type="button" class="block w-full cursor-zoom-in" @click="openLightbox(message)">
                                         <img :src="mediaUrl(message)" alt="" loading="lazy" class="max-h-80 w-full rounded-lg object-contain" @error="failedMedia.add(message.id)" />
@@ -834,8 +834,8 @@ function onPaste(event: ClipboardEvent): void {
                                     <span class="min-w-0 flex-1 truncate text-sm">{{ message.media_filename ?? 'Dokumen' }}</span>
                                     <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.media_size) }}</span>
                                 </a>
-                                <p v-else class="text-sm whitespace-pre-line">{{ message.body ?? `[${message.type}]` }}</p>
-                                <p v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm whitespace-pre-line">{{ message.body }}</p>
+                                <p v-else class="text-sm break-words whitespace-pre-line">{{ message.body ?? `[${message.type}]` }}</p>
+                                <p v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm break-words whitespace-pre-line">{{ message.body }}</p>
                                 <span :class="message.is_outgoing ? 'text-primary-foreground/70' : 'text-muted-foreground'" class="mt-1 flex items-center justify-end gap-1 text-[10px]">
                                     {{ formatter.messageTime(message.sent_at) }}
                                     <MessageStatus v-if="message.is_outgoing" :status="message.status" />
@@ -844,14 +844,16 @@ function onPaste(event: ClipboardEvent): void {
                             <span v-if="message.status === 'failed'" class="mt-0.5 text-[10px] text-destructive">Gagal terkirim</span>
                         </div>
                         <div v-for="message in visiblePendingMessages" :key="message.tempId" class="flex flex-col items-end">
-                            <div class="max-w-[75%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-primary-foreground" :class="message.type !== 'document' && message.previewUrl ? 'w-72' : ''">
+                            <div
+                                class="max-w-[75%] min-w-0 rounded-2xl rounded-br-sm bg-primary px-3 py-2 break-words text-primary-foreground"
+                                :class="message.type !== 'document' && message.previewUrl ? 'w-72' : ''">
                                 <img v-if="message.previewUrl" :src="message.previewUrl" alt="" class="max-h-80 w-full rounded-lg object-contain" />
                                 <div v-else-if="message.type === 'document'" class="flex items-center gap-2 py-0.5">
                                     <PhFileText weight="duotone" class="size-5 shrink-0 opacity-80" />
                                     <span class="min-w-0 flex-1 truncate text-sm">{{ message.filename ?? 'Dokumen' }}</span>
                                     <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.size) }}</span>
                                 </div>
-                                <p v-if="message.body" class="text-sm whitespace-pre-line">{{ message.body }}</p>
+                                <p v-if="message.body" class="text-sm break-words whitespace-pre-line">{{ message.body }}</p>
                                 <span class="mt-1 flex items-center justify-end gap-1 text-[10px] text-primary-foreground/70">
                                     {{ formatter.messageTime(message.sent_at) }}
                                     <MessageStatus :status="message.status" />
