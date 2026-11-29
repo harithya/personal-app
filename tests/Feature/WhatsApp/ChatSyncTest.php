@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppDevice;
 use App\Models\WhatsAppMessage;
+use App\Services\WhatsApp\MessageService;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -446,4 +447,55 @@ test('does not call gowa for an open chat that is already up to date', function 
     ]))->assertOk();
 
     Http::assertNothingSent();
+});
+
+test('device sync keeps polling when one chat fails to refresh', function () {
+    config(['whatsapp.base_url' => 'http://gowa.test']);
+
+    $device = WhatsAppDevice::factory()->create();
+
+    $newest = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628111111111@s.whatsapp.net',
+        'last_message_at' => '2026-11-29T10:00:00+00:00',
+        'messages_synced_at' => null,
+    ]);
+
+    WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628222222222@s.whatsapp.net',
+        'last_message_at' => '2026-11-28T10:00:00+00:00',
+        'messages_synced_at' => null,
+    ]);
+
+    Http::fake([
+        'http://gowa.test/chats*' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => ['data' => [
+                ['jid' => $newest->jid, 'name' => $newest->name, 'last_message_time' => '2026-11-29T10:00:00+00:00'],
+                ['jid' => '628222222222@s.whatsapp.net', 'name' => 'Chat Lain', 'last_message_time' => '2026-11-28T10:00:00+00:00'],
+            ]],
+        ]),
+    ]);
+
+    $calls = 0;
+
+    $this->mock(MessageService::class, function ($mock) use (&$calls): void {
+        $mock->shouldReceive('refreshFromGowa')->andReturnUsing(function () use (&$calls): bool {
+            $calls++;
+
+            if ($calls === 1) {
+                throw new RuntimeException('Gowa message import blew up');
+            }
+
+            return true;
+        });
+    });
+
+    $this->getJson(route('app.whatsapp.device.sync', [
+        'device' => $device->gowa_device_id,
+        'messages' => 1,
+    ]))
+        ->assertOk()
+        ->assertJsonPath('gateway_available', false);
+
+    expect($calls)->toBe(2);
 });

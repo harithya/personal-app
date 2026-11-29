@@ -182,7 +182,16 @@ class ChatService
             ->take(5);
 
         foreach ($targets as $chat) {
-            $available = $this->messages->refreshFromGowa($chat) && $available;
+            // One chat that fails must not fail the whole sidebar poll; the next
+            // tick retries it.
+            try {
+                $available = $this->messages->refreshFromGowa($chat) && $available;
+            } catch (GowaException) {
+                $available = false;
+            } catch (\Throwable $exception) {
+                report($exception);
+                $available = false;
+            }
         }
 
         return $available;

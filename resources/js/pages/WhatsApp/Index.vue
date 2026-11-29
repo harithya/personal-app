@@ -484,7 +484,9 @@ function bySentAtThenId(a: WhatsAppMessage, b: WhatsAppMessage): number {
 }
 
 // The sidebar is read straight from GOWA on every tick so new conversations and
-// their last activity appear without opening anything.
+// their last activity appear without opening anything. Stored entries are kept
+// when they carry newer activity than the payload, so the slower message poll
+// cannot undo a fresh preview.
 async function pollChatList(): Promise<void> {
     const account = selectedAccount.value;
 
@@ -494,10 +496,28 @@ async function pollChatList(): Promise<void> {
 
     const payload = await http.get<DeviceSyncPayload>(deviceSyncRoute.url({ device: account.gowa_device_id }));
 
-    chatList.value = payload.chats;
+    mergeChatList(payload.chats);
 }
 
-// Messages of the open conversation come from the database on every tick.
+function chatActivity(chat: WhatsAppChat): number {
+    const value = chat.last_message_at === null ? Number.NaN : new Date(chat.last_message_at).getTime();
+
+    return Number.isNaN(value) ? 0 : value;
+}
+
+function mergeChatList(incoming: WhatsAppChat[]): void {
+    const current = new Map(chatList.value.map((chat) => [chat.id, chat]));
+
+    chatList.value = incoming.map((chat) => {
+        const existing = current.get(chat.id);
+
+        return existing !== undefined && chatActivity(existing) > chatActivity(chat) ? existing : chat;
+    });
+}
+
+// Messages of the open conversation come from the database on every tick. The
+// payload also carries the stored chat list with that conversation's refreshed
+// preview, so the sidebar entry for the open chat stays current.
 async function pollChatMessages(): Promise<void> {
     const account = selectedAccount.value;
     const chat = selectedChat.value;
@@ -514,6 +534,7 @@ async function pollChatMessages(): Promise<void> {
     );
 
     mergeMessages(payload.messages);
+    mergeChatList(payload.chats);
 }
 
 // Slower poll that backfills stored messages from GOWA, so chat previews and
