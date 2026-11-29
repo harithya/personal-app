@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources\WhatsApp;
 
+use App\Models\WhatsAppLabel;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -14,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property-read int $unread_count
  * @property-read string|null $last_message_preview
  * @property-read Carbon|null $last_message_at
+ * @property-read Collection<int, WhatsAppLabel> $labels
  */
 class ChatResource extends JsonResource
 {

@@ -76,7 +76,7 @@ class MessageRepository
     public function upsertFromGowa(WhatsAppChat $chat, array $rows): void
     {
         foreach ($rows as $row) {
-            if (! is_array($row) || ! isset($row['id'])) {
+            if (! isset($row['id'])) {
                 continue;
             }
 

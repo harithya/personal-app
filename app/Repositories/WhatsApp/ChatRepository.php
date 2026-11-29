@@ -72,7 +72,7 @@ class ChatRepository
             ->keyBy('jid');
 
         foreach ($rows as $row) {
-            if (! is_array($row) || ! isset($row['jid'])) {
+            if (! isset($row['jid'])) {
                 continue;
             }
 

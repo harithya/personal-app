@@ -22,7 +22,10 @@ class ProfileController extends Controller
 
     public function update(UpdateProfileRequest $request): RedirectResponse
     {
-        $this->profiles->update($request->user(), $request->validated());
+        /** @var array{name: string, email: string} $attributes */
+        $attributes = $request->validated();
+
+        $this->profiles->update($request->user(), $attributes);
 
         return redirect()->route('settings.profile')->with('status', 'profile-updated');
     }

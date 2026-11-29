@@ -17,14 +17,20 @@ class LabelController extends Controller
 
     public function store(StoreLabelRequest $request): JsonResponse
     {
-        $label = $this->labels->create($request->user(), $request->validated());
+        /** @var array{name: string, color: string} $data */
+        $data = $request->validated();
+
+        $label = $this->labels->create($request->user(), $data);
 
         return (new LabelResource($label))->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
     public function update(UpdateLabelRequest $request, WhatsAppLabel $label): JsonResponse
     {
-        $label = $this->labels->update($label, $request->validated());
+        /** @var array{name: string, color: string} $data */
+        $data = $request->validated();
+
+        $label = $this->labels->update($label, $data);
 
         return (new LabelResource($label))->response();
     }

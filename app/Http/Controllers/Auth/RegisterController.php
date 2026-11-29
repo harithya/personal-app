@@ -24,7 +24,10 @@ class RegisterController extends Controller
     {
         abort_unless(config('app.registration_enabled'), 404);
 
-        $this->service->register($request->safe()->only(['name', 'email', 'password']));
+        /** @var array{name: string, email: string, password: string} $attributes */
+        $attributes = $request->safe()->only(['name', 'email', 'password']);
+
+        $this->service->register($attributes);
 
         $request->session()->regenerate();
 
