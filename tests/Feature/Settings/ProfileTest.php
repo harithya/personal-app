@@ -6,6 +6,23 @@ use Inertia\Testing\AssertableInertia as Assert;
 test('guests are redirected from the settings pages', function () {
     $this->get(route('settings.profile'))->assertRedirect(route('login'));
     $this->get(route('settings.password'))->assertRedirect(route('login'));
+    $this->get(route('settings.appearance'))->assertRedirect(route('login'));
+    $this->get(route('settings'))->assertRedirect(route('login'));
+});
+
+test('the settings root redirects to the appearance page', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('settings'))
+        ->assertRedirect(route('settings.appearance'));
+});
+
+test('renders the appearance settings page', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('settings.appearance'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Settings/Index')
+            ->where('tab', 'appearance'));
 });
 
 test('renders the profile settings page', function () {
