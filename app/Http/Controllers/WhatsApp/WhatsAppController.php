@@ -7,12 +7,15 @@ use App\Http\Resources\WhatsApp\ChatResource;
 use App\Http\Resources\WhatsApp\DeviceResource;
 use App\Http\Resources\WhatsApp\LabelResource;
 use App\Http\Resources\WhatsApp\MessageResource;
+use App\Models\WhatsAppDevice;
 use App\Services\WhatsApp\ChatService;
 use App\Services\WhatsApp\DeviceService;
+use App\Services\WhatsApp\Exceptions\GowaException;
 use App\Services\WhatsApp\LabelService;
 use App\Services\WhatsApp\MessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,6 +46,7 @@ class WhatsAppController extends Controller
     public function deviceSync(Request $request, string $device): JsonResponse
     {
         $deviceModel = $this->devices->findForUser($request->user(), $device);
+        $deviceModel = $this->refreshStatusIfStale($deviceModel);
 
         $sync = $this->chats->chatsForDevice($deviceModel, $request->boolean('messages'));
 
@@ -56,6 +60,12 @@ class WhatsAppController extends Controller
     {
         $chatModel = $this->chats->resolveChat($request->user(), $device, $chat);
         $deviceModel = $chatModel->device;
+
+        if ($deviceModel !== null) {
+            $deviceModel = $this->refreshStatusIfStale($deviceModel);
+            $chatModel->setRelation('device', $deviceModel);
+        }
+
         $gatewayAvailable = true;
 
         if ($deviceModel !== null && $request->boolean('fresh')) {
@@ -89,6 +99,29 @@ class WhatsAppController extends Controller
             'messages' => MessageResource::collection($this->messages->recentMessages($chatModel))->resolve(),
             'gateway_available' => $gatewayAvailable,
         ]);
+    }
+
+    /**
+     * A device can miss the pairing poll (dialog closed before the phone links)
+     * and stay "pairing" while GOWA is actually logged in. That would make every
+     * gateway read skip, so the sidebar never refreshes. Re-check at most once a
+     * minute and let the poll continue when GOWA is unreachable.
+     */
+    private function refreshStatusIfStale(WhatsAppDevice $device): WhatsAppDevice
+    {
+        if ($device->isConnected()) {
+            return $device;
+        }
+
+        if (! Cache::add('whatsapp:status-refresh:'.$device->id, true, 60)) {
+            return $device;
+        }
+
+        try {
+            return $this->devices->refreshStatus($device);
+        } catch (GowaException) {
+            return $device;
+        }
     }
 
     private function render(Request $request, ?string $device, ?string $chat): Response

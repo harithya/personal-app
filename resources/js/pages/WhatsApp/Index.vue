@@ -548,11 +548,13 @@ async function refreshFromGateway(): Promise<void> {
 
     const url = deviceSyncRoute.url({ device: account.gowa_device_id });
 
-    await http.get<DeviceSyncPayload>(`${url}?messages=1`);
+    const payload = await http.get<DeviceSyncPayload>(`${url}?messages=1`);
+
+    mergeChatList(payload.chats);
 }
 
-useChatPoll(pollChatList);
-useChatPoll(pollChatMessages);
+useChatPoll(pollChatList, 4000, { immediate: true });
+useChatPoll(pollChatMessages, 4000, { immediate: true });
 useChatPoll(refreshFromGateway, 12000);
 
 function pickFile(): void {

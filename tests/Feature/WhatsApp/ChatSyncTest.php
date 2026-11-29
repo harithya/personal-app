@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\WhatsAppDeviceStatus;
 use App\Models\User;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppDevice;
@@ -329,6 +330,55 @@ test('backfills messages even when a fast chat list poll already advanced the ti
         ->assertJsonPath('chats.0.last_message_preview', 'Pesan baru');
 
     expect(WhatsAppMessage::count())->toBe(1);
+});
+
+test('device sync refreshes a stale pairing status before listing chats', function () {
+    config(['whatsapp.base_url' => 'http://gowa.test']);
+
+    $device = WhatsAppDevice::factory()->pairing()->create();
+
+    Http::fake([
+        'http://gowa.test/app/status' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => [
+                'is_connected' => true,
+                'is_logged_in' => true,
+                'jid' => '628123456789@s.whatsapp.net',
+            ],
+        ]),
+        'http://gowa.test/chats*' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => ['data' => [[
+                'jid' => '628111222333@s.whatsapp.net',
+                'name' => 'Chat Baru',
+                'last_message_time' => '2026-11-30T10:00:00Z',
+            ]]],
+        ]),
+    ]);
+
+    $this->getJson(route('app.whatsapp.device.sync', ['device' => $device->gowa_device_id]))
+        ->assertOk()
+        ->assertJsonPath('chats.0.name', 'Chat Baru');
+
+    expect($device->refresh()->status)->toBe(WhatsAppDeviceStatus::Connected);
+});
+
+test('device sync keeps working when the status check fails', function () {
+    config(['whatsapp.base_url' => 'http://gowa.test']);
+
+    $device = WhatsAppDevice::factory()->pairing()->create();
+
+    WhatsAppChat::factory()->for($device, 'device')->create(['name' => 'Tersimpan']);
+
+    Http::fake([
+        'http://gowa.test/app/status' => Http::response(['code' => 'INTERNAL_SERVER_ERROR'], 500),
+    ]);
+
+    $this->getJson(route('app.whatsapp.device.sync', ['device' => $device->gowa_device_id]))
+        ->assertOk()
+        ->assertJsonPath('chats.0.name', 'Tersimpan');
+
+    expect($device->refresh()->status)->toBe(WhatsAppDeviceStatus::Pairing);
 });
 
 test('stores gateway timestamps in utc', function () {

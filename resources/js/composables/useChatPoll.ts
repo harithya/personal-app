@@ -1,8 +1,14 @@
 import { onBeforeUnmount, onMounted } from 'vue';
 
+type ChatPollOptions = {
+    /** Run one tick right after mount instead of waiting a full interval. */
+    immediate?: boolean;
+};
+
 export function useChatPoll(
     callback: (tick: number) => Promise<void> | void,
     interval = 4000,
+    { immediate = false }: ChatPollOptions = {},
 ) {
     let timer: number | null = null;
     let busy = false;
@@ -32,6 +38,10 @@ export function useChatPoll(
     }
 
     onMounted(() => {
+        if (immediate) {
+            void tick();
+        }
+
         timer = window.setInterval(() => void tick(), interval);
         document.addEventListener('visibilitychange', onVisibilityChange);
     });
