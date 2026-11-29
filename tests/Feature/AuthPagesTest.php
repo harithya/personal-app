@@ -19,6 +19,16 @@ test('renders the register page', function () {
         ->assertInertia(fn (Assert $page) => $page->component('Auth/Register'));
 });
 
+test('exposes the registration shortcut on the login page when enabled', function () {
+    config(['app.registration_enabled' => true]);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/Login')
+            ->where('registrationEnabled', true));
+});
+
 test('renders the forgot password page', function () {
     $this->get(route('forgot-password'))
         ->assertOk()
