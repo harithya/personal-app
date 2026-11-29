@@ -20,6 +20,15 @@ return [
 
     'timeout' => (int) env('GOWA_TIMEOUT', 15),
 
+    /*
+    | Public URL of this app's webhook endpoint, as reachable from the GOWA
+    | server. It cannot be derived from APP_URL because that host is internal
+    | to the app container.
+    */
+    'webhook_url' => env('GOWA_WEBHOOK_URL'),
+
     'webhook_secret' => env('GOWA_WEBHOOK_SECRET'),
+
+    'webhook_events' => env('GOWA_WEBHOOK_EVENTS', 'message,message.ack'),
 
 ];

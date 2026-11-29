@@ -51,6 +51,64 @@ test('creates a device slot on gowa and stores it', function () {
         && $request['device_id'] === $device->gowa_device_id);
 });
 
+test('creates a device with the webhook endpoint registered on gowa', function () {
+    config([
+        'whatsapp.webhook_url' => 'http://app.test/webhooks/gowa',
+        'whatsapp.webhook_secret' => 'secret',
+        'whatsapp.webhook_events' => 'message,message.ack',
+    ]);
+
+    Http::fake([
+        'http://gowa.test/devices' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => ['device_id' => 'pribadi'],
+        ]),
+    ]);
+
+    $this->postJson(route('app.whatsapp.devices.store'), ['name' => 'Pribadi'])
+        ->assertCreated();
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && $request->url() === 'http://gowa.test/devices'
+        && $request['webhook_url'] === 'http://app.test/webhooks/gowa'
+        && $request['webhook_secret'] === 'secret'
+        && $request['webhook_events'] === 'message,message.ack');
+});
+
+test('syncs the webhook endpoint for existing devices', function () {
+    config([
+        'whatsapp.webhook_url' => 'http://app.test/webhooks/gowa',
+        'whatsapp.webhook_secret' => 'secret',
+    ]);
+
+    $device = WhatsAppDevice::factory()->create(['gowa_device_id' => 'pribadi']);
+
+    Http::fake([
+        'http://gowa.test/devices/pribadi/webhook' => Http::response(['code' => 'SUCCESS']),
+    ]);
+
+    $this->artisan('whatsapp:webhook')
+        ->expectsOutputToContain('Webhook tersimpan: '.$device->name)
+        ->assertSuccessful();
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'PATCH'
+        && $request->url() === 'http://gowa.test/devices/pribadi/webhook'
+        && $request['webhook_url'] === 'http://app.test/webhooks/gowa'
+        && $request['webhook_secret'] === 'secret');
+});
+
+test('refuses to sync the webhook endpoint without a configured url', function () {
+    config(['whatsapp.webhook_url' => null]);
+
+    Http::fake();
+
+    $this->artisan('whatsapp:webhook')
+        ->expectsOutput('GOWA_WEBHOOK_URL belum diisi.')
+        ->assertFailed();
+
+    Http::assertNothingSent();
+});
+
 test('requires a device name', function () {
     Http::fake();
 

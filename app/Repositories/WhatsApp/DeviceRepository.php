@@ -66,4 +66,12 @@ class DeviceRepository
     {
         $device->delete();
     }
+
+    /**
+     * @return Collection<int, WhatsAppDevice>
+     */
+    public function all(): Collection
+    {
+        return WhatsAppDevice::query()->orderBy('name')->get();
+    }
 }

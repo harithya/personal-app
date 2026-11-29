@@ -40,8 +40,14 @@ class DeviceService
     public function create(User $user, string $name): WhatsAppDevice
     {
         $gowaDeviceId = $this->uniqueDeviceId($name);
+        $webhookUrl = $this->webhookUrl();
 
-        $this->client->addDevice($gowaDeviceId);
+        $this->client->addDevice(
+            $gowaDeviceId,
+            $webhookUrl,
+            $webhookUrl === null ? null : $this->webhookSecret(),
+            $webhookUrl === null ? null : $this->webhookEvents(),
+        );
 
         return $this->repository->create([
             'user_id' => $user->id,
@@ -49,6 +55,50 @@ class DeviceService
             'name' => $name,
             'status' => WhatsAppDeviceStatus::Disconnected,
         ]);
+    }
+
+    /**
+     * Register this app's webhook endpoint on an existing GOWA device slot.
+     *
+     * @return bool false when no webhook URL is configured
+     */
+    public function syncWebhook(WhatsAppDevice $device): bool
+    {
+        $url = $this->webhookUrl();
+
+        if ($url === null) {
+            return false;
+        }
+
+        $this->client->updateDeviceWebhook(
+            $device->gowa_device_id,
+            $url,
+            $this->webhookSecret(),
+            $this->webhookEvents(),
+        );
+
+        return true;
+    }
+
+    private function webhookUrl(): ?string
+    {
+        $url = trim((string) config('whatsapp.webhook_url'));
+
+        return $url === '' ? null : $url;
+    }
+
+    private function webhookSecret(): ?string
+    {
+        $secret = trim((string) config('whatsapp.webhook_secret'));
+
+        return $secret === '' ? null : $secret;
+    }
+
+    private function webhookEvents(): ?string
+    {
+        $events = trim((string) config('whatsapp.webhook_events'));
+
+        return $events === '' ? null : $events;
     }
 
     /**

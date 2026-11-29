@@ -30,12 +30,39 @@ class GowaClient
     /**
      * @return array<string, mixed>
      */
-    public function addDevice(string $deviceId, ?string $webhookUrl = null): array
-    {
+    public function addDevice(
+        string $deviceId,
+        ?string $webhookUrl = null,
+        ?string $webhookSecret = null,
+        ?string $webhookEvents = null,
+    ): array {
         return $this->send(fn (): Response => $this->request()->post('/devices', array_filter([
             'device_id' => $deviceId,
             'webhook_url' => $webhookUrl,
+            'webhook_secret' => $webhookSecret,
+            'webhook_events' => $webhookEvents,
         ], fn (mixed $value): bool => $value !== null)));
+    }
+
+    /**
+     * Point an existing device slot at this app's webhook endpoint.
+     *
+     * @return array<string, mixed>
+     */
+    public function updateDeviceWebhook(
+        string $deviceId,
+        string $webhookUrl,
+        ?string $webhookSecret = null,
+        ?string $webhookEvents = null,
+    ): array {
+        return $this->send(fn (): Response => $this->request()->patch(
+            '/devices/'.rawurlencode($deviceId).'/webhook',
+            array_filter([
+                'webhook_url' => $webhookUrl,
+                'webhook_secret' => $webhookSecret,
+                'webhook_events' => $webhookEvents,
+            ], fn (mixed $value): bool => $value !== null),
+        ));
     }
 
     /**
