@@ -39,7 +39,10 @@ test('returns only the latest messages', function () {
     $chat = WhatsAppChat::factory()->for($device, 'device')->create();
 
     foreach (range(1, 60) as $index) {
-        WhatsAppMessage::factory()->for($chat, 'chat')->create(['body' => 'Pesan '.$index]);
+        WhatsAppMessage::factory()->for($chat, 'chat')->create([
+            'body' => 'Pesan '.$index,
+            'sent_at' => now()->subMinutes(60 - $index),
+        ]);
     }
 
     $response = $this->getJson(route('app.whatsapp.sync', [
@@ -50,6 +53,22 @@ test('returns only the latest messages', function () {
     expect($response->json('messages'))->toHaveCount(50)
         ->and($response->json('messages.0.body'))->toBe('Pesan 11')
         ->and($response->json('messages.49.body'))->toBe('Pesan 60');
+});
+
+test('orders recent messages by time even when older history was stored later', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create();
+
+    WhatsAppMessage::factory()->for($chat, 'chat')->create(['body' => 'Baru', 'sent_at' => now()->subMinute()]);
+    WhatsAppMessage::factory()->for($chat, 'chat')->create(['body' => 'Lama', 'sent_at' => now()->subDay()]);
+
+    $this->getJson(route('app.whatsapp.sync', [
+        'device' => $device->gowa_device_id,
+        'chat' => $chat->jid,
+    ]))
+        ->assertOk()
+        ->assertJsonPath('messages.0.body', 'Lama')
+        ->assertJsonPath('messages.1.body', 'Baru');
 });
 
 test('returns a 404 when the chat is unknown', function () {

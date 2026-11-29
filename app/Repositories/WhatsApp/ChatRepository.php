@@ -209,6 +209,7 @@ class ChatRepository
     {
         $incoming = $chat->messages()
             ->where('direction', WhatsAppMessageDirection::Incoming->value)
+            ->orderByDesc('sent_at')
             ->orderByDesc('id')
             ->limit(2)
             ->pluck('id');
@@ -229,7 +230,10 @@ class ChatRepository
      */
     public function markRead(WhatsAppChat $chat): void
     {
-        $latestId = (int) $chat->messages()->max('id');
+        $latestId = (int) $chat->messages()
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id')
+            ->value('id');
 
         $chat->forceFill([
             'last_read_message_id' => $latestId > 0 ? $latestId : null,
@@ -245,7 +249,20 @@ class ChatRepository
         $query = $chat->messages()
             ->where('direction', WhatsAppMessageDirection::Incoming->value);
 
-        if ($chat->last_read_message_id !== null) {
+        // Compare by (sent_at, id), not id alone: history pulled from the
+        // gateway after a message was read gets higher ids even though it is
+        // older, and must not come back as unread.
+        $lastRead = $chat->last_read_message_id === null
+            ? null
+            : $chat->messages()->whereKey($chat->last_read_message_id)->first(['id', 'sent_at']);
+
+        if ($lastRead !== null) {
+            $query->where(fn ($newer) => $newer
+                ->where('sent_at', '>', $lastRead->sent_at)
+                ->orWhere(fn ($sameTime) => $sameTime
+                    ->where('sent_at', $lastRead->sent_at)
+                    ->where('id', '>', $lastRead->id)));
+        } elseif ($chat->last_read_message_id !== null) {
             $query->where('id', '>', $chat->last_read_message_id);
         }
 

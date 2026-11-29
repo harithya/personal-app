@@ -33,6 +33,9 @@ class MessageRepository
     {
         return WhatsAppMessage::query()
             ->where('whatsapp_chat_id', $chat->id)
+            // Backfilled history gets newer ids than live webhook messages, so
+            // the id is not chronological; sent_at is.
+            ->orderByDesc('sent_at')
             ->orderByDesc('id')
             ->limit($limit)
             ->get()

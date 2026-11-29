@@ -15,11 +15,15 @@ class RegisterController extends Controller
 
     public function create(): Response
     {
+        abort_unless(config('app.registration_enabled'), 404);
+
         return Inertia::render('Auth/Register');
     }
 
     public function store(RegisterRequest $request): RedirectResponse
     {
+        abort_unless(config('app.registration_enabled'), 404);
+
         $this->service->register($request->safe()->only(['name', 'email', 'password']));
 
         $request->session()->regenerate();

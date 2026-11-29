@@ -219,3 +219,42 @@ test('marking a chat without incoming messages does nothing', function () {
 
     expect($chat->refresh()->last_read_message_id)->toBeNull();
 });
+
+test('backfilled older history does not come back as unread', function () {
+    [$device, $chat] = unreadDevice();
+
+    $read = WhatsAppMessage::factory()->for($chat, 'chat')->create([
+        'gowa_message_id' => 'LIVE-1',
+        'body' => 'Sudah dibaca',
+        'sent_at' => now()->subMinutes(5),
+    ]);
+    $chat->update(['last_read_message_id' => $read->id, 'unread_count' => 0]);
+
+    // Imported later, so it gets a higher id, but it is older than the read message.
+    WhatsAppMessage::factory()->for($chat, 'chat')->create([
+        'gowa_message_id' => 'HISTORY-1',
+        'body' => 'Riwayat lama',
+        'sent_at' => now()->subDay(),
+    ]);
+
+    app(ChatRepository::class)->refreshUnread($chat);
+
+    expect($chat->refresh()->unread_count)->toBe(0);
+});
+
+test('marking a chat read points at the newest message by time, not by id', function () {
+    [$device, $chat] = unreadDevice();
+
+    $newest = WhatsAppMessage::factory()->for($chat, 'chat')->create([
+        'gowa_message_id' => 'LIVE-1',
+        'sent_at' => now()->subMinute(),
+    ]);
+    WhatsAppMessage::factory()->for($chat, 'chat')->create([
+        'gowa_message_id' => 'HISTORY-1',
+        'sent_at' => now()->subDay(),
+    ]);
+
+    app(ChatRepository::class)->markRead($chat);
+
+    expect($chat->refresh()->last_read_message_id)->toBe($newest->id);
+});

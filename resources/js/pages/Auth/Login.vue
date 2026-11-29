@@ -45,7 +45,7 @@ function handleComingSoon(): void {
                 <Field>
                     <Button type="submit" :disabled="form.processing">Masuk</Button>
                 </Field>
-                <FieldDescription class="pt-2 text-center"> Belum punya akun? <a href="/register">Daftar</a> </FieldDescription>
+                <FieldDescription v-if="$page.props.registrationEnabled" class="pt-2 text-center"> Belum punya akun? <a href="/register">Daftar</a> </FieldDescription>
             </FieldGroup>
         </form>
         <template #footer>

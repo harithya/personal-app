@@ -36,6 +36,14 @@ class DeviceRepository
             ->first();
     }
 
+    public function findByPhoneNumber(string $phoneNumber): ?WhatsAppDevice
+    {
+        return WhatsAppDevice::query()
+            // Paired devices store the bare number, older rows may carry a +.
+            ->whereIn('phone_number', [$phoneNumber, '+'.$phoneNumber])
+            ->first();
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */

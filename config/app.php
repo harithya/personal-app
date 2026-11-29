@@ -30,6 +30,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Registration
+    |--------------------------------------------------------------------------
+    |
+    | When disabled, the register page and endpoint answer 404 so strangers
+    | cannot create accounts and link their own WhatsApp numbers to the
+    | gateway. Enable it only while onboarding new users.
+    |
+    */
+
+    'registration_enabled' => (bool) env('APP_REGISTRATION_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |

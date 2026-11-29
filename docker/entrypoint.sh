@@ -37,4 +37,17 @@ php artisan storage:link || true
 
 chown -R www-data:www-data storage bootstrap/cache
 
+# Webhook GOWA hanya disimpan oleh request web; pesan baru diproses oleh
+# queue worker. Tanpa worker ini pesan masuk tidak pernah muncul di inbox.
+# Loop menjalankan ulang worker kalau berhenti (max-time / crash).
+if [ "${RUN_QUEUE_WORKER:-true}" = "true" ] && [ "${QUEUE_CONNECTION:-database}" != "sync" ]; then
+    echo "Starting queue worker..."
+    (
+        while true; do
+            su -s /bin/sh www-data -c "php artisan queue:work --tries=3 --backoff=5 --max-time=3600 --sleep=1" || true
+            sleep 2
+        done
+    ) &
+fi
+
 exec apache2-foreground

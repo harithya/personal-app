@@ -18,6 +18,7 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
+            registrationEnabled: boolean;
             auth: Auth;
             flash: {
                 status: string | null;

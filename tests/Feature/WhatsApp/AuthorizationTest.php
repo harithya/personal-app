@@ -109,6 +109,8 @@ test('labels are scoped to the authenticated user', function () {
 });
 
 test('registering seeds the default labels for the new user', function () {
+    config(['app.registration_enabled' => true]);
+
     $this->post(route('register.store'), [
         'name' => 'Dewi Lestari',
         'email' => 'dewi@example.com',

@@ -12,6 +12,8 @@ test('renders the login page at the root url', function () {
 });
 
 test('renders the register page', function () {
+    config(['app.registration_enabled' => true]);
+
     $this->get(route('register'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Auth/Register'));

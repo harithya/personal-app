@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\WhatsAppDeviceStatus;
 use App\Enums\WhatsAppMessageDirection;
 use App\Enums\WhatsAppMessageStatus;
 use App\Models\WhatsAppDevice;
@@ -29,11 +30,14 @@ class WebhookService
     public function record(array $payload): array
     {
         $event = (string) ($payload['event'] ?? '');
-        $deviceId = isset($payload['device_id']) ? (string) $payload['device_id'] : null;
+        $deviceId = $this->deviceIdentifier($payload);
         $body = $payload['payload'] ?? [];
+        // The top-level timestamp keeps repeat device events (a second logout
+        // with the same reason) apart, while GOWA retries resend it unchanged.
         $dedupeKey = hash('sha256', implode('|', [
             $deviceId ?? '',
             $event,
+            (string) ($payload['timestamp'] ?? ''),
             (string) json_encode(is_array($body) ? $body : [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         ]));
 
@@ -48,19 +52,60 @@ class WebhookService
             return;
         }
 
-        $device = $event->gowa_device_id === null
-            ? null
-            : $this->devices->findByGowaId($event->gowa_device_id);
+        $device = $this->resolveDevice($event->gowa_device_id);
 
         if ($device !== null) {
             if ($event->event === 'message') {
                 $this->processMessage($device, $event);
             } elseif ($event->event === 'message.ack') {
                 $this->processAck($device, $event);
+            } elseif (in_array($event->event, ['device.logged_out', 'device.temporary_ban'], true)) {
+                // Unlinked from the phone or banned by WhatsApp: stop showing
+                // the number as connected so sending is blocked and the user
+                // sees it needs attention. Re-pairing sets it connected again.
+                $this->devices->update($device, ['status' => WhatsAppDeviceStatus::Disconnected]);
             }
         }
 
         $this->events->markProcessed($event);
+    }
+
+    /**
+     * GOWA puts the account JID (628...@s.whatsapp.net) in device_id and the
+     * slot registered through POST /devices, which is our gowa_device_id, in
+     * session_id. Prefer the slot; keep device_id for older GOWA versions.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function deviceIdentifier(array $payload): ?string
+    {
+        foreach (['session_id', 'device_id'] as $key) {
+            $value = trim((string) ($payload[$key] ?? ''));
+
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveDevice(?string $identifier): ?WhatsAppDevice
+    {
+        if ($identifier === null) {
+            return null;
+        }
+
+        $device = $this->devices->findByGowaId($identifier);
+
+        if ($device !== null || ! str_contains($identifier, '@')) {
+            return $device;
+        }
+
+        // Only an account JID was sent: match it to the paired phone number.
+        $phone = Str::before(Str::before($identifier, '@'), ':');
+
+        return $phone === '' ? null : $this->devices->findByPhoneNumber($phone);
     }
 
     private function processMessage(WhatsAppDevice $device, WhatsAppWebhookEvent $event): void
