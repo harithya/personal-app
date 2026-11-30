@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -39,7 +40,7 @@ import { deviceFilterOptions, useDeviceFilter } from '@/composables/useDeviceFil
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
 import { unread as chatUnreadRoute } from '@/routes/app/whatsapp/chat';
-import type { WhatsAppChat, WhatsAppDevice, WhatsAppLabel, WhatsAppMessage } from '@/types/whatsapp';
+import type { WhatsAppChat, WhatsAppDevice, WhatsAppLabel, WhatsAppMessage, WhatsAppMessageTemplate } from '@/types/whatsapp';
 
 const props = defineProps<{
     device: string | null;
@@ -51,6 +52,7 @@ const props = defineProps<{
     messages: WhatsAppMessage[];
     gatewayAvailable: boolean;
     labels: WhatsAppLabel[];
+    templates: WhatsAppMessageTemplate[];
 }>();
 
 const formatter = useWhatsAppFormat();
@@ -239,7 +241,108 @@ function resizeComposer(): void {
 
 watch(draft, resizeComposer);
 
+const templateToken = computed<{ start: number; query: string } | null>(() => {
+    const match = /(?:^|\s)\/([a-z0-9_-]*)$/i.exec(draft.value);
+
+    if (match === null) {
+        return null;
+    }
+
+    const query = match[1] ?? '';
+
+    return { start: match.index + match[0].length - query.length - 1, query };
+});
+
+const templateDismissed = ref(false);
+
+watch(draft, () => {
+    templateDismissed.value = false;
+});
+
+const templateResults = computed<WhatsAppMessageTemplate[]>(() => {
+    const token = templateToken.value;
+
+    if (token === null) {
+        return [];
+    }
+
+    const term = token.query.toLowerCase();
+
+    return props.templates.filter((template) => template.shortcut.includes(term) || template.name.toLowerCase().includes(term)).sort((a, b) => a.shortcut.localeCompare(b.shortcut));
+});
+
+const templateMenuOpen = computed(() => templateToken.value !== null && !templateDismissed.value && templateResults.value.length > 0);
+const templateIndex = ref(0);
+
+watch(templateResults, () => {
+    templateIndex.value = 0;
+});
+
+function expandTemplate(template: WhatsAppMessageTemplate): string {
+    const name = selectedChat.value?.name ?? '';
+    const date = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+
+    return template.body.replaceAll('{{nama}}', name).replaceAll('{{tanggal}}', date);
+}
+
+function insertTemplate(template: WhatsAppMessageTemplate): void {
+    const token = templateToken.value;
+
+    if (token === null) {
+        return;
+    }
+
+    draft.value = `${draft.value.slice(0, token.start)}${expandTemplate(template)}`;
+    templateDismissed.value = true;
+    focusComposer();
+}
+
+function moveTemplateSelection(delta: number): void {
+    const count = templateResults.value.length;
+
+    if (count === 0) {
+        return;
+    }
+
+    templateIndex.value = (templateIndex.value + delta + count) % count;
+}
+
 function onComposerKeydown(event: KeyboardEvent): void {
+    if (templateMenuOpen.value) {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            moveTemplateSelection(1);
+
+            return;
+        }
+
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            moveTemplateSelection(-1);
+
+            return;
+        }
+
+        if (event.key === 'Enter' || event.key === 'Tab') {
+            event.preventDefault();
+
+            const template = templateResults.value[templateIndex.value];
+
+            if (template !== undefined) {
+                insertTemplate(template);
+            }
+
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            templateDismissed.value = true;
+
+            return;
+        }
+    }
+
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || draft.value.trim() === '') {
         return;
     }
@@ -1005,24 +1108,51 @@ function onPaste(event: ClipboardEvent): void {
                 <div class="shrink-0 border-t">
                     <p v-if="selectedAccount?.status !== 'connected'" class="px-3 pt-2 text-[11px] text-muted-foreground">Perangkat belum terhubung. Tautkan dulu sebelum mengirim pesan.</p>
                     <p v-if="sendError" class="px-3 pt-2 text-[11px] text-destructive">{{ sendError }}</p>
-                    <form ref="composerForm" class="flex items-end gap-2 px-3 py-2" @submit.prevent="sendMessage" @paste="onPaste">
-                        <input ref="fileInput" type="file" multiple class="hidden" @change="onFileSelected" />
-                        <Button variant="ghost" size="icon-sm" type="button" aria-label="Lampirkan file" :disabled="!isConnected" @click="pickFile">
-                            <PhPaperclip weight="duotone" />
-                        </Button>
-                        <Textarea
-                            v-model="draft"
-                            data-composer-input
-                            rows="1"
-                            class="max-h-32 min-h-9 resize-none [scrollbar-width:none] py-2 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                            placeholder="Ketik pesan atau tempel file"
-                            :disabled="!isConnected"
-                            @keydown="onComposerKeydown" />
-                        <EmojiPicker v-model:open="emojiOpen" :disabled="!isConnected" @select="insertEmoji" />
-                        <Button size="icon-sm" type="submit" aria-label="Kirim pesan" :disabled="!canSend">
-                            <Send />
-                        </Button>
-                    </form>
+                    <Popover :open="templateMenuOpen">
+                        <PopoverTrigger as-child>
+                            <form ref="composerForm" class="flex items-end gap-2 px-3 py-2" @submit.prevent="sendMessage" @paste="onPaste">
+                                <input ref="fileInput" type="file" multiple class="hidden" @change="onFileSelected" />
+                                <Textarea
+                                    v-model="draft"
+                                    data-composer-input
+                                    rows="1"
+                                    class="max-h-32 min-h-9 resize-none [scrollbar-width:none] py-2 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                                    placeholder="Ketik pesan atau tempel file"
+                                    :disabled="!isConnected"
+                                    @keydown="onComposerKeydown" />
+                                <EmojiPicker v-model:open="emojiOpen" :disabled="!isConnected" @select="insertEmoji" />
+                                <Button variant="ghost" size="icon-sm" type="button" aria-label="Lampirkan file" :disabled="!isConnected" @click="pickFile">
+                                    <PhPaperclip weight="duotone" />
+                                </Button>
+                                <Button size="icon-sm" type="submit" aria-label="Kirim pesan" :disabled="!canSend">
+                                    <Send />
+                                </Button>
+                            </form>
+                        </PopoverTrigger>
+
+                        <PopoverContent
+                            side="top"
+                            align="start"
+                            :side-offset="4"
+                            class="w-[var(--reka-popover-trigger-width)] rounded-lg border bg-popover p-0 shadow-md ring-0"
+                            @open-auto-focus.prevent
+                            @close-auto-focus.prevent>
+                            <ul class="max-h-60 overflow-y-auto py-1">
+                                <li v-for="(template, index) in templateResults" :key="template.id">
+                                    <button
+                                        type="button"
+                                        class="flex w-full flex-col gap-0.5 px-3 py-1.5 text-left"
+                                        :class="index === templateIndex ? 'bg-muted' : ''"
+                                        @mousedown.prevent
+                                        @mouseenter="templateIndex = index"
+                                        @click="insertTemplate(template)">
+                                        <span class="font-mono text-sm font-medium text-foreground">/{{ template.shortcut }}</span>
+                                        <span class="truncate text-xs text-muted-foreground">{{ template.body }}</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </PopoverContent>
+                    </Popover>
                 </div>
             </section>
 

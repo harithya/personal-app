@@ -15,6 +15,7 @@ use App\Http\Controllers\WhatsApp\DeviceController;
 use App\Http\Controllers\WhatsApp\LabelController;
 use App\Http\Controllers\WhatsApp\MessageController;
 use App\Http\Controllers\WhatsApp\MessageMediaController;
+use App\Http\Controllers\WhatsApp\TemplateController;
 use App\Http\Controllers\WhatsApp\WebhookController;
 use App\Http\Controllers\WhatsApp\WhatsAppController;
 use App\Http\Middleware\VerifyGowaSignature;
@@ -66,6 +67,14 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/app/whatsapp/devices/{device}/logout', [DeviceController::class, 'logout'])->name('app.whatsapp.devices.logout');
 
     Route::get('/app/whatsapp/{device}/avatar', ChatAvatarController::class)->name('app.whatsapp.avatar');
+
+    Route::get('/app/templates', [TemplateController::class, 'index'])->name('app.templates');
+
+    Route::post('/app/templates', [TemplateController::class, 'store'])->name('app.templates.store');
+
+    Route::patch('/app/templates/{template}', [TemplateController::class, 'update'])->name('app.templates.update');
+
+    Route::delete('/app/templates/{template}', [TemplateController::class, 'destroy'])->name('app.templates.destroy');
 
     Route::post('/app/whatsapp/labels', [LabelController::class, 'store'])->name('app.whatsapp.labels.store');
 

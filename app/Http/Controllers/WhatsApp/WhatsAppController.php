@@ -7,12 +7,14 @@ use App\Http\Resources\WhatsApp\ChatResource;
 use App\Http\Resources\WhatsApp\DeviceResource;
 use App\Http\Resources\WhatsApp\LabelResource;
 use App\Http\Resources\WhatsApp\MessageResource;
+use App\Http\Resources\WhatsApp\MessageTemplateResource;
 use App\Models\WhatsAppDevice;
 use App\Services\WhatsApp\ChatService;
 use App\Services\WhatsApp\DeviceService;
 use App\Services\WhatsApp\Exceptions\GowaException;
 use App\Services\WhatsApp\LabelService;
 use App\Services\WhatsApp\MessageService;
+use App\Services\WhatsApp\TemplateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -26,6 +28,7 @@ class WhatsAppController extends Controller
         private readonly ChatService $chats,
         private readonly MessageService $messages,
         private readonly LabelService $labels,
+        private readonly TemplateService $templates,
     ) {}
 
     public function index(Request $request): Response
@@ -172,6 +175,7 @@ class WhatsAppController extends Controller
             'messages' => MessageResource::collection($messages)->resolve(),
             'gatewayAvailable' => $gatewayAvailable,
             'labels' => LabelResource::collection($this->labels->all($request->user()))->resolve(),
+            'templates' => MessageTemplateResource::collection($this->templates->all($request->user()))->resolve(),
         ]);
     }
 }

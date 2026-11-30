@@ -44,6 +44,31 @@ export type WhatsAppLabel = {
     hex: string;
 };
 
+export type WhatsAppMessageTemplate = {
+    id: number;
+    name: string;
+    shortcut: string;
+    body: string;
+    is_active: boolean;
+};
+
+export type PaginationLink = {
+    url: string | null;
+    label: string;
+    active: boolean;
+};
+
+export type Paginated<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    from: number | null;
+    to: number | null;
+    total: number;
+    links: PaginationLink[];
+};
+
 export type WhatsAppChat = {
     id: number;
     jid: string;

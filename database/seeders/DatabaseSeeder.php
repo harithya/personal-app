@@ -23,5 +23,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call(WhatsAppLabelSeeder::class);
+        $this->call(WhatsAppMessageTemplateSeeder::class);
     }
 }
