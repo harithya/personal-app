@@ -87,6 +87,8 @@ class MessageRepository
             }
 
             $isFromMe = filter_var($row['is_from_me'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $senderJid = $isFromMe ? null : $this->stringOrNull($row['sender_jid'] ?? null);
+            $senderName = $isFromMe ? null : $this->stringOrNull($row['sender_display_name'] ?? null);
             $sentAt = $this->parseTimestamp($row['timestamp'] ?? null) ?? now();
             $type = (string) ($row['media_type'] ?? 'text');
             $body = isset($row['content']) && $row['content'] !== '' ? (string) $row['content'] : null;
@@ -103,6 +105,8 @@ class MessageRepository
                     'whatsapp_chat_id' => $chat->id,
                     'gowa_message_id' => $gowaMessageId,
                     'direction' => $isFromMe ? WhatsAppMessageDirection::Outgoing : WhatsAppMessageDirection::Incoming,
+                    'sender_jid' => $senderJid,
+                    'sender_name' => $senderName,
                     'type' => $type !== '' ? $type : 'text',
                     'body' => $body,
                     'media_filename' => $mediaFilename,
@@ -114,14 +118,37 @@ class MessageRepository
                 continue;
             }
 
-            $message->update([
+            $attributes = [
                 'type' => $type !== '' ? $type : 'text',
                 'body' => $body,
                 'media_filename' => $mediaFilename,
                 'media_size' => $mediaSize,
                 'sent_at' => $sentAt,
-            ]);
+            ];
+
+            // History can arrive without sender metadata for older messages;
+            // keep what the webhook already stored rather than clearing it.
+            if ($senderJid !== null) {
+                $attributes['sender_jid'] = $senderJid;
+            }
+
+            if ($senderName !== null) {
+                $attributes['sender_name'] = $senderName;
+            }
+
+            $message->update($attributes);
         }
+    }
+
+    private function stringOrNull(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed !== '' ? $trimmed : null;
     }
 
     /**

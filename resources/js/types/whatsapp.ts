@@ -66,8 +66,13 @@ export type WhatsAppMessage = {
     id: number;
     gowa_message_id: string | null;
     direction: 'incoming' | 'outgoing';
+    sender_jid: string | null;
+    sender_name: string | null;
     type: string;
     body: string | null;
+    reply_to_message_id: string | null;
+    reply_to_sender_jid: string | null;
+    reply_to_body: string | null;
     media_filename: string | null;
     media_size: number | null;
     status: WhatsAppMessageStatus;

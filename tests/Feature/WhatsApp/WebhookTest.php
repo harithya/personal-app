@@ -72,6 +72,8 @@ test('stores and processes an incoming message webhook', function () {
     expect($message->gowa_message_id)->toBe('WA-MESSAGE-1')
         ->and($message->body)->toBe('Halo dari webhook')
         ->and($message->isOutgoing())->toBeFalse()
+        ->and($message->sender_jid)->toBeNull()
+        ->and($message->sender_name)->toBeNull()
         ->and($message->status)->toBe(WhatsAppMessageStatus::Delivered);
 });
 
@@ -91,6 +93,29 @@ test('keeps group chats marked as groups', function () {
     expect($chat->is_group)->toBeTrue()
         ->and($chat->name)->toBe('Rizky')
         ->and($chat->unread_count)->toBe(1);
+
+    $message = WhatsAppMessage::sole();
+
+    expect($message->sender_jid)->toBe('628111111111@s.whatsapp.net')
+        ->and($message->sender_name)->toBe('Rizky');
+});
+
+test('stores reply metadata from a quoted webhook message', function () {
+    $device = WhatsAppDevice::factory()->create();
+
+    postSignedWebhook($this, messageWebhookPayload($device, [
+        'id' => 'WA-REPLY-1',
+        'body' => 'Betul kak',
+        'replied_to_id' => 'WA-ORIGINAL-1',
+        'replied_to_sender' => '628999999999@s.whatsapp.net',
+        'quoted_body' => 'Jadwal kelas minggu depan?',
+    ]))->assertStatus(202);
+
+    $message = WhatsAppMessage::sole();
+
+    expect($message->reply_to_message_id)->toBe('WA-ORIGINAL-1')
+        ->and($message->reply_to_sender_jid)->toBe('628999999999@s.whatsapp.net')
+        ->and($message->reply_to_body)->toBe('Jadwal kelas minggu depan?');
 });
 
 test('ignores duplicate webhook deliveries', function () {

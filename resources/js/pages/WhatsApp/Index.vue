@@ -104,6 +104,7 @@ const messageSearchBar = ref<HTMLElement | null>(null);
 const lightboxOpen = ref(false);
 const lightboxSrc = ref<string | undefined>(undefined);
 const messageViewport = ref<HTMLElement | null>(null);
+const composerForm = ref<HTMLFormElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 
 type QueuedAttachment = {
@@ -217,7 +218,43 @@ function reloadChat(): Promise<void> {
 const { pending: pendingMessages, error: sendError, send } = useChatMessages({ onSent: insertMessage, onChanged: reloadChat });
 const { scrollToBottom, onChatScroll } = useChatScroll(messageViewport, () => messageList.value.length + pendingMessages.value.length);
 
-watch(() => props.activeChat?.id, scrollToBottom);
+function focusComposer(): void {
+    void nextTick(() => {
+        composerForm.value?.querySelector<HTMLElement>('[data-composer-input]')?.focus();
+    });
+}
+
+function resizeComposer(): void {
+    void nextTick(() => {
+        const element = composerForm.value?.querySelector<HTMLTextAreaElement>('[data-composer-input]');
+
+        if (!element) {
+            return;
+        }
+
+        element.style.height = 'auto';
+        element.style.height = `${Math.min(element.scrollHeight, 128)}px`;
+    });
+}
+
+watch(draft, resizeComposer);
+
+function onComposerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || draft.value.trim() === '') {
+        return;
+    }
+
+    event.preventDefault();
+    void sendMessage();
+}
+
+watch(
+    () => props.activeChat?.id,
+    () => {
+        void scrollToBottom();
+        focusComposer();
+    },
+);
 
 const selectedAccount = computed(() => props.activeDevice);
 const selectedChat = computed(() => props.activeChat);
@@ -310,6 +347,84 @@ const visibleMessages = computed<WhatsAppMessage[]>(() => {
 
 const visiblePendingMessages = computed(() => (isSearchingMessages.value ? [] : pendingMessages.value));
 
+function isGroupIncomingMessage(message: WhatsAppMessage): boolean {
+    return (selectedChat.value?.is_group ?? false) && !message.is_outgoing && (message.sender_jid !== null || message.sender_name !== null);
+}
+
+function showGroupSender(message: WhatsAppMessage, index: number): boolean {
+    if (!isGroupIncomingMessage(message)) {
+        return false;
+    }
+
+    const previous = visibleMessages.value[index - 1];
+
+    return previous === undefined || previous.is_outgoing || previous.sender_jid !== message.sender_jid;
+}
+
+function senderLabel(message: WhatsAppMessage): string {
+    if (message.sender_name !== null && message.sender_name !== '') {
+        return message.sender_name;
+    }
+
+    const digits = message.sender_jid?.split('@')[0] ?? '';
+
+    return digits !== '' ? `+${digits}` : 'Anggota grup';
+}
+
+function senderInitials(message: WhatsAppMessage): string {
+    if (message.sender_name !== null && message.sender_name !== '') {
+        return formatter.initials(message.sender_name);
+    }
+
+    const digits = message.sender_jid?.split('@')[0] ?? '';
+
+    return digits !== '' ? digits.slice(-2) : 'WA';
+}
+
+function senderAvatar(message: WhatsAppMessage): string | undefined {
+    return message.sender_jid === null ? undefined : chatAvatar.url(selectedAccount.value?.gowa_device_id, message.sender_jid);
+}
+
+function quotedSenderLabel(message: WhatsAppMessage): string {
+    const original = message.reply_to_message_id === null ? undefined : messageList.value.find((item) => item.gowa_message_id === message.reply_to_message_id);
+
+    if (original !== undefined) {
+        if (original.is_outgoing) {
+            return 'Anda';
+        }
+
+        if (original.sender_name !== null && original.sender_name !== '') {
+            return original.sender_name;
+        }
+
+        return selectedChat.value?.is_group ? senderLabel(original) : (selectedChat.value?.name ?? senderLabel(original));
+    }
+
+    const jid = message.reply_to_sender_jid;
+
+    if (jid === null) {
+        return 'Pesan';
+    }
+
+    if (jid === selectedChat.value?.jid) {
+        return selectedChat.value?.name ?? 'Kontak';
+    }
+
+    const accountPhone = selectedAccount.value?.phone_number;
+
+    if (accountPhone !== null && accountPhone !== undefined && jid.startsWith(accountPhone)) {
+        return 'Anda';
+    }
+
+    return `+${jid.split('@')[0]}`;
+}
+
+function quotedBody(message: WhatsAppMessage): string {
+    const body = message.reply_to_body?.trim() ?? '';
+
+    return body !== '' ? body : 'Media';
+}
+
 function toggleMessageSearch(): void {
     messageSearchOpen.value = !messageSearchOpen.value;
 
@@ -359,7 +474,10 @@ function onWindowKeydown(event: KeyboardEvent): void {
     router.visit(`/app/whatsapp/${account.gowa_device_id}`);
 }
 
-onMounted(() => window.addEventListener('keydown', onWindowKeydown, true));
+onMounted(() => {
+    window.addEventListener('keydown', onWindowKeydown, true);
+    focusComposer();
+});
 onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown, true));
 
 function openPairing(device: WhatsAppDevice | null): void {
@@ -810,13 +928,32 @@ function onPaste(event: ClipboardEvent): void {
                     <div class="flex flex-col gap-2 p-4">
                         <p v-if="messageList.length === 0" class="py-12 text-center text-xs text-muted-foreground">Belum ada pesan tersimpan untuk percakapan ini.</p>
                         <p v-else-if="isSearchingMessages && visibleMessages.length === 0" class="py-12 text-center text-xs text-muted-foreground">Tidak ada pesan yang cocok.</p>
-                        <div v-for="message in visibleMessages" :key="message.id" :class="message.is_outgoing ? 'items-end' : 'items-start'" class="flex flex-col">
+                        <div v-for="(message, index) in visibleMessages" :key="message.id" :class="message.is_outgoing ? 'justify-end' : 'justify-start'" class="flex items-start gap-2">
+                            <Avatar v-if="showGroupSender(message, index)" class="size-7 shrink-0">
+                                <AvatarImage v-if="senderAvatar(message)" :src="senderAvatar(message) ?? ''" alt="" />
+                                <AvatarFallback class="text-[10px]">{{ senderInitials(message) }}</AvatarFallback>
+                            </Avatar>
+                            <div v-else-if="selectedChat?.is_group && !message.is_outgoing" class="size-7 shrink-0" />
                             <div
                                 :class="[
-                                    message.is_outgoing ? 'rounded-br-sm bg-primary text-primary-foreground' : 'rounded-bl-sm bg-muted text-foreground',
+                                    message.is_outgoing
+                                        ? 'rounded-br-sm bg-primary text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15'
+                                        : 'rounded-bl-sm bg-muted text-foreground',
                                     isMediaMessage(message) && message.type !== 'document' ? 'w-72' : '',
                                 ]"
                                 class="max-w-[75%] min-w-0 rounded-2xl px-3 py-2 break-words">
+                                <p v-if="showGroupSender(message, index)" class="mb-0.5 text-xs font-semibold text-foreground/80">{{ senderLabel(message) }}</p>
+                                <div
+                                    v-if="message.reply_to_message_id"
+                                    :class="
+                                        message.is_outgoing
+                                            ? 'border-primary-foreground/40 bg-primary-foreground/10 dark:border-foreground/25 dark:bg-foreground/5'
+                                            : 'border-foreground/25 bg-foreground/5'
+                                    "
+                                    class="mb-1.5 rounded border-l-2 px-2 py-1">
+                                    <p class="text-[11px] leading-tight font-semibold opacity-90">{{ quotedSenderLabel(message) }}</p>
+                                    <p class="line-clamp-2 text-xs leading-snug opacity-75">{{ quotedBody(message) }}</p>
+                                </div>
                                 <template v-if="message.type === 'image' || message.type === 'sticker'">
                                     <button v-if="mediaUrl(message) && !failedMedia.has(message.id)" type="button" class="block w-full cursor-zoom-in" @click="openLightbox(message)">
                                         <img :src="mediaUrl(message)" alt="" loading="lazy" class="max-h-80 w-full rounded-lg object-contain" @error="failedMedia.add(message.id)" />
@@ -836,7 +973,9 @@ function onPaste(event: ClipboardEvent): void {
                                 </a>
                                 <p v-else class="text-sm break-words whitespace-pre-line">{{ message.body ?? `[${message.type}]` }}</p>
                                 <p v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm break-words whitespace-pre-line">{{ message.body }}</p>
-                                <span :class="message.is_outgoing ? 'text-primary-foreground/70' : 'text-muted-foreground'" class="mt-1 flex items-center justify-end gap-1 text-[10px]">
+                                <span
+                                    :class="message.is_outgoing ? 'text-primary-foreground/70 dark:text-muted-foreground' : 'text-muted-foreground'"
+                                    class="mt-1 flex items-center justify-end gap-1 text-[10px]">
                                     {{ formatter.messageTime(message.sent_at) }}
                                     <MessageStatus v-if="message.is_outgoing" :status="message.status" />
                                 </span>
@@ -845,7 +984,7 @@ function onPaste(event: ClipboardEvent): void {
                         </div>
                         <div v-for="message in visiblePendingMessages" :key="message.tempId" class="flex flex-col items-end">
                             <div
-                                class="max-w-[75%] min-w-0 rounded-2xl rounded-br-sm bg-primary px-3 py-2 break-words text-primary-foreground"
+                                class="max-w-[75%] min-w-0 rounded-2xl rounded-br-sm bg-primary px-3 py-2 break-words text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15"
                                 :class="message.type !== 'document' && message.previewUrl ? 'w-72' : ''">
                                 <img v-if="message.previewUrl" :src="message.previewUrl" alt="" class="max-h-80 w-full rounded-lg object-contain" />
                                 <div v-else-if="message.type === 'document'" class="flex items-center gap-2 py-0.5">
@@ -854,7 +993,7 @@ function onPaste(event: ClipboardEvent): void {
                                     <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.size) }}</span>
                                 </div>
                                 <p v-if="message.body" class="text-sm break-words whitespace-pre-line">{{ message.body }}</p>
-                                <span class="mt-1 flex items-center justify-end gap-1 text-[10px] text-primary-foreground/70">
+                                <span class="mt-1 flex items-center justify-end gap-1 text-[10px] text-primary-foreground/70 dark:text-muted-foreground">
                                     {{ formatter.messageTime(message.sent_at) }}
                                     <MessageStatus :status="message.status" />
                                 </span>
@@ -866,12 +1005,19 @@ function onPaste(event: ClipboardEvent): void {
                 <div class="shrink-0 border-t">
                     <p v-if="selectedAccount?.status !== 'connected'" class="px-3 pt-2 text-[11px] text-muted-foreground">Perangkat belum terhubung. Tautkan dulu sebelum mengirim pesan.</p>
                     <p v-if="sendError" class="px-3 pt-2 text-[11px] text-destructive">{{ sendError }}</p>
-                    <form class="flex items-center gap-2 px-3 py-2" @submit.prevent="sendMessage" @paste="onPaste">
+                    <form ref="composerForm" class="flex items-end gap-2 px-3 py-2" @submit.prevent="sendMessage" @paste="onPaste">
                         <input ref="fileInput" type="file" multiple class="hidden" @change="onFileSelected" />
                         <Button variant="ghost" size="icon-sm" type="button" aria-label="Lampirkan file" :disabled="!isConnected" @click="pickFile">
                             <PhPaperclip weight="duotone" />
                         </Button>
-                        <Input v-model="draft" class="h-9" placeholder="Ketik pesan atau tempel file" :disabled="!isConnected" />
+                        <Textarea
+                            v-model="draft"
+                            data-composer-input
+                            rows="1"
+                            class="max-h-32 min-h-9 resize-none [scrollbar-width:none] py-2 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                            placeholder="Ketik pesan atau tempel file"
+                            :disabled="!isConnected"
+                            @keydown="onComposerKeydown" />
                         <EmojiPicker v-model:open="emojiOpen" :disabled="!isConnected" @select="insertEmoji" />
                         <Button size="icon-sm" type="submit" aria-label="Kirim pesan" :disabled="!canSend">
                             <Send />

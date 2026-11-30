@@ -124,6 +124,12 @@ class WebhookService
         $mediaFilename = $this->mediaFilename($payload, $type);
         $sentAt = $this->parseTimestamp($payload['timestamp'] ?? null) ?? now();
         $isGroup = str_ends_with($chatJid, '@g.us');
+        $showSender = $isGroup && ! $isFromMe;
+        $replyToId = trim((string) ($payload['replied_to_id'] ?? ''));
+        $replyToSender = trim((string) ($payload['replied_to_sender'] ?? ''));
+        $quotedBody = isset($payload['quoted_body']) && $payload['quoted_body'] !== ''
+            ? (string) $payload['quoted_body']
+            : null;
 
         $chat = $this->chats->findOrCreateForJid(
             $device,
@@ -134,8 +140,13 @@ class WebhookService
 
         $created = $this->messages->storeFromWebhook($chat, $gowaMessageId, [
             'direction' => $isFromMe ? WhatsAppMessageDirection::Outgoing : WhatsAppMessageDirection::Incoming,
+            'sender_jid' => $showSender ? $this->senderJid($payload) : null,
+            'sender_name' => $showSender ? $this->senderName($payload) : null,
             'type' => $type,
             'body' => $body,
+            'reply_to_message_id' => $replyToId !== '' ? $replyToId : null,
+            'reply_to_sender_jid' => $replyToSender !== '' ? $replyToSender : null,
+            'reply_to_body' => $quotedBody,
             'media_filename' => $mediaFilename,
             'status' => $isFromMe ? WhatsAppMessageStatus::Sent : WhatsAppMessageStatus::Delivered,
             'sent_at' => $sentAt,
@@ -205,6 +216,32 @@ class WebhookService
         }
 
         return Str::before($chatJid, '@');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function senderJid(array $payload): ?string
+    {
+        $jid = trim((string) ($payload['from'] ?? $payload['participant'] ?? ''));
+
+        return $jid !== '' ? $jid : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function senderName(array $payload): ?string
+    {
+        foreach (['sender_display_name', 'from_name'] as $key) {
+            $name = trim((string) ($payload[$key] ?? ''));
+
+            if ($name !== '') {
+                return $name;
+            }
+        }
+
+        return null;
     }
 
     /**

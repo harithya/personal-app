@@ -136,6 +136,46 @@ test('loads messages for the active chat', function () {
         ->and($chat->refresh()->last_message_preview)->toBe('Pagi!');
 });
 
+test('stores the sender of group history messages', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '120363000000000001@g.us',
+        'name' => 'Tim Produk',
+        'is_group' => true,
+    ]);
+
+    Http::fake([
+        'http://gowa.test/chats*' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => ['data' => [['jid' => $chat->jid, 'name' => $chat->name, 'last_message_time' => '2026-11-28T10:00:00Z']]],
+        ]),
+        'http://gowa.test/chat/*/messages*' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => [
+                'data' => [
+                    [
+                        'id' => 'MSG-GROUP-1',
+                        'content' => 'Halo tim',
+                        'is_from_me' => false,
+                        'sender_jid' => '628111111111@s.whatsapp.net',
+                        'sender_display_name' => 'Rizky',
+                        'timestamp' => '2026-11-28T09:00:00Z',
+                    ],
+                ],
+                'pagination' => ['limit' => 100, 'offset' => 0, 'total' => 1],
+            ],
+        ]),
+    ]);
+
+    $this->get(route('app.whatsapp.chat', ['device' => $device->gowa_device_id, 'chat' => $chat->jid]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('messages.0.sender_jid', '628111111111@s.whatsapp.net')
+            ->where('messages.0.sender_name', 'Rizky'));
+
+    expect(WhatsAppMessage::sole()->sender_name)->toBe('Rizky');
+});
+
 test('serves stored messages without calling gowa', function () {
     $device = WhatsAppDevice::factory()->create();
     $chat = WhatsAppChat::factory()->for($device, 'device')->create([

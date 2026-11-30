@@ -16,8 +16,13 @@ use Illuminate\Support\Carbon;
  * @property int $whatsapp_chat_id
  * @property string|null $gowa_message_id
  * @property WhatsAppMessageDirection $direction
+ * @property string|null $sender_jid
+ * @property string|null $sender_name
  * @property string $type
  * @property string|null $body
+ * @property string|null $reply_to_message_id
+ * @property string|null $reply_to_sender_jid
+ * @property string|null $reply_to_body
  * @property string|null $media_path
  * @property string|null $media_filename
  * @property int|null $media_size
@@ -26,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['whatsapp_chat_id', 'gowa_message_id', 'direction', 'type', 'body', 'media_path', 'media_filename', 'media_size', 'status', 'sent_at'])]
+#[Fillable(['whatsapp_chat_id', 'gowa_message_id', 'direction', 'sender_jid', 'sender_name', 'type', 'body', 'reply_to_message_id', 'reply_to_sender_jid', 'reply_to_body', 'media_path', 'media_filename', 'media_size', 'status', 'sent_at'])]
 class WhatsAppMessage extends Model
 {
     /** @use HasFactory<WhatsAppMessageFactory> */
