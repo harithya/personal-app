@@ -78,8 +78,7 @@ const groups: NavGroup[] = [
     },
 ];
 
-const activeItemClass =
-    'relative font-semibold before:absolute before:top-1/2 before:left-0 before:h-5 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary group-data-[collapsible=icon]:before:hidden data-active:[&>svg]:text-sidebar-primary';
+const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs data-active:[&>svg]:text-foreground';
 </script>
 
 <template>
@@ -128,7 +127,7 @@ const activeItemClass =
                                 </Avatar>
                                 <div class="grid flex-1 text-left text-sm leading-tight">
                                     <span class="truncate font-medium">{{ user.name }}</span>
-                                    <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                                    <span class="truncate text-sm text-muted-foreground">{{ user.email }}</span>
                                 </div>
                                 <PhCaretUpDown class="ml-auto group-data-[collapsible=icon]:hidden" weight="duotone" :size="16" />
                             </SidebarMenuButton>
@@ -137,7 +136,7 @@ const activeItemClass =
                             <DropdownMenuLabel class="font-normal">
                                 <div class="flex flex-col">
                                     <span class="truncate font-medium">{{ user.name }}</span>
-                                    <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                                    <span class="truncate text-sm text-muted-foreground">{{ user.email }}</span>
                                 </div>
                             </DropdownMenuLabel>
                             <DropdownMenuSeparator />
