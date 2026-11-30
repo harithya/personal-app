@@ -2,14 +2,16 @@
 import { computed } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { LogOut } from '@lucide/vue';
-import { PhCheck, PhMonitor, PhMoon, PhSun } from '@phosphor-icons/vue';
+import { PhMonitor, PhMoon, PhRectangle, PhSidebarSimple, PhSquareSplitHorizontal, PhSun } from '@phosphor-icons/vue';
 import AppShell from '@/components/AppShell.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import SettingOptionButton from '@/components/SettingOptionButton.vue';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useAppearance, type Appearance } from '@/composables/useAppearance';
+import { useSidebarVariant, type SidebarVariant } from '@/composables/useSidebarVariant';
 import { appearance as appearanceRoute, password as passwordRoute, profile as profileRoute } from '@/routes/settings';
 import { update as updatePassword } from '@/routes/settings/password';
 import { update as updateProfile } from '@/routes/settings/profile';
@@ -19,11 +21,18 @@ const props = defineProps<{
 }>();
 
 const { appearance, updateAppearance } = useAppearance();
+const { sidebarVariant, updateSidebarVariant } = useSidebarVariant();
 
 const appearanceOptions: { value: Appearance; label: string; description: string; icon: typeof PhSun }[] = [
     { value: 'light', label: 'Terang', description: 'Selalu tampil terang', icon: PhSun },
     { value: 'dark', label: 'Gelap', description: 'Selalu tampil gelap', icon: PhMoon },
     { value: 'system', label: 'Ikuti sistem', description: 'Menyesuaikan pengaturan perangkat', icon: PhMonitor },
+];
+
+const sidebarOptions: { value: SidebarVariant; label: string; description: string; icon: typeof PhSun }[] = [
+    { value: 'sidebar', label: 'Default', description: 'Sidebar menempel di tepi', icon: PhSidebarSimple },
+    { value: 'floating', label: 'Mengambang', description: 'Sidebar terpisah dari konten', icon: PhRectangle },
+    { value: 'inset', label: 'Inset', description: 'Sidebar menyatu dengan konten', icon: PhSquareSplitHorizontal },
 ];
 
 const page = usePage();
@@ -151,28 +160,39 @@ function logout(): void {
                         </form>
                     </section>
 
-                    <section v-else class="max-w-xl space-y-6">
+                    <section v-else class="max-w-xl space-y-8">
                         <header class="space-y-1">
                             <h2 class="text-lg font-medium">Tampilan</h2>
                             <p class="text-sm text-muted-foreground">Pilih tema aplikasi. Pilihan disimpan di perangkat ini.</p>
                         </header>
 
                         <div class="flex flex-col gap-2">
-                            <Button
+                            <SettingOptionButton
                                 v-for="option in appearanceOptions"
                                 :key="option.value"
-                                type="button"
-                                :variant="appearance === option.value ? 'secondary' : 'outline'"
-                                :class="['h-auto w-full items-center justify-start gap-3 p-4 text-left whitespace-normal', appearance === option.value ? 'ring-2 ring-primary' : '']"
-                                :aria-pressed="appearance === option.value"
-                                @click="updateAppearance(option.value)">
-                                <component :is="option.icon" weight="duotone" class="size-5 shrink-0" />
-                                <span class="min-w-0 flex-1">
-                                    <span class="block text-sm font-medium">{{ option.label }}</span>
-                                    <span class="block text-xs font-normal text-muted-foreground">{{ option.description }}</span>
-                                </span>
-                                <PhCheck v-if="appearance === option.value" weight="bold" class="size-4 shrink-0 text-primary" />
-                            </Button>
+                                :selected="appearance === option.value"
+                                :label="option.label"
+                                :description="option.description"
+                                :icon="option.icon"
+                                @select="updateAppearance(option.value)" />
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="space-y-1">
+                                <h3 class="text-sm font-medium">Tipe sidebar</h3>
+                                <p class="text-sm text-muted-foreground">Pilih tampilan sidebar. Pilihan disimpan di perangkat ini.</p>
+                            </div>
+
+                            <div class="flex flex-col gap-2">
+                                <SettingOptionButton
+                                    v-for="option in sidebarOptions"
+                                    :key="option.value"
+                                    :selected="sidebarVariant === option.value"
+                                    :label="option.label"
+                                    :description="option.description"
+                                    :icon="option.icon"
+                                    @select="updateSidebarVariant(option.value)" />
+                            </div>
                         </div>
                     </section>
                 </div>

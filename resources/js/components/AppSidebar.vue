@@ -6,6 +6,7 @@ import { PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGl
 import AppLogo from '@/components/AppLogo.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useSidebarVariant } from '@/composables/useSidebarVariant';
 import { password as passwordSettingsRoute, profile as profileSettingsRoute } from '@/routes/settings';
 import {
     Sidebar,
@@ -64,6 +65,7 @@ function isActive(url?: string): boolean {
     return page.url === url || page.url.startsWith(`${url}/`);
 }
 const { state } = useSidebar();
+const { sidebarVariant } = useSidebarVariant();
 
 const groups: NavGroup[] = [
     {
@@ -80,7 +82,7 @@ const activeItemClass =
 </script>
 
 <template>
-    <Sidebar collapsible="icon" variant="inset">
+    <Sidebar collapsible="icon" :variant="sidebarVariant">
         <SidebarHeader>
             <SidebarMenu>
                 <SidebarMenuItem>

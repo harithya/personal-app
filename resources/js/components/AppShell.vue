@@ -24,7 +24,7 @@ const props = withDefaults(
         <SidebarInset>
             <header class="flex h-16 shrink-0 items-center gap-2 border-b px-4">
                 <SidebarTrigger class="-ml-1" />
-                <Separator class="mr-2" orientation="vertical" />
+                <Separator class="mr-2 h-5 self-center!" orientation="vertical" />
                 <div class="min-w-0 flex-1">
                     <slot name="header">
                         <h1 class="text-sm font-medium">{{ props.title }}</h1>
