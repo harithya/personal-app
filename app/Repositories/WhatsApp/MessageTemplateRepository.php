@@ -80,4 +80,17 @@ class MessageTemplateRepository
     {
         $template->delete();
     }
+
+    /**
+     * Delete only the given templates that belong to the user.
+     *
+     * @param  array<int, int>  $ids
+     */
+    public function deleteMany(User $user, array $ids): int
+    {
+        return WhatsAppMessageTemplate::query()
+            ->where('user_id', $user->id)
+            ->whereIn('id', $ids)
+            ->delete();
+    }
 }

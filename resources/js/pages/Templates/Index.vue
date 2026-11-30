@@ -33,6 +33,8 @@ const columns: DataTableColumn[] = [
 const dialogOpen = ref(false);
 const editing = ref<WhatsAppMessageTemplate | null>(null);
 const pendingDelete = ref<WhatsAppMessageTemplate | null>(null);
+const selectedIds = ref<number[]>([]);
+const bulkDeleteOpen = ref(false);
 const form = ref<TemplatePayload>({
     name: '',
     shortcut: '',
@@ -43,7 +45,7 @@ const togglingId = ref<number | null>(null);
 const namaPlaceholder = '{{nama}}';
 const tanggalPlaceholder = '{{tanggal}}';
 
-const { processing, error, fieldErrors, create, save, remove } = useTemplateActions(reloadTemplates);
+const { processing, error, fieldErrors, create, save, remove, removeMany } = useTemplateActions(reloadTemplates);
 
 function reloadTemplates(): void {
     router.reload({ only: ['templates'] });
@@ -71,6 +73,10 @@ function onPage(page: number): void {
 
 function onPerPage(perPage: number): void {
     visit({ per_page: perPage });
+}
+
+function onSelectionChange(keys: string[]): void {
+    selectedIds.value = keys.map(Number);
 }
 
 function openCreate(): void {
@@ -136,6 +142,19 @@ async function confirmDelete(): Promise<void> {
     await remove(pendingDelete.value);
     pendingDelete.value = null;
 }
+
+async function confirmBulkDelete(): Promise<void> {
+    if (selectedIds.value.length === 0) {
+        return;
+    }
+
+    const deleted = await removeMany(selectedIds.value);
+
+    if (deleted) {
+        selectedIds.value = [];
+        bulkDeleteOpen.value = false;
+    }
+}
 </script>
 
 <template>
@@ -163,7 +182,15 @@ async function confirmDelete(): Promise<void> {
                 draggable
                 @search="onSearch"
                 @page="onPage"
-                @per-page="onPerPage">
+                @per-page="onPerPage"
+                @selection-change="onSelectionChange">
+                <template #toolbar>
+                    <Button v-if="selectedIds.length > 0" variant="destructive" size="sm" type="button" class="gap-1" @click="bulkDeleteOpen = true">
+                        <PhTrash weight="duotone" />
+                        Hapus {{ selectedIds.length }} terpilih
+                    </Button>
+                </template>
+
                 <template #cell-shortcut="{ row }">
                     <Badge variant="secondary" class="font-mono">/{{ row.shortcut }}</Badge>
                 </template>
@@ -208,9 +235,9 @@ async function confirmDelete(): Promise<void> {
 
         <Dialog :open="dialogOpen" @update:open="closeDialog">
             <DialogContent class="sm:max-w-lg">
-                <DialogHeader v-if="editing === null">
-                    <DialogTitle>Template baru</DialogTitle>
-                    <DialogDescription>Buat template yang bisa dipanggil lewat shortcut di chat.</DialogDescription>
+                <DialogHeader>
+                    <DialogTitle>{{ editing === null ? 'Template baru' : 'Edit template' }}</DialogTitle>
+                    <DialogDescription>{{ editing === null ? 'Buat template yang bisa dipanggil lewat shortcut di chat.' : 'Perbarui isi template yang sudah ada.' }}</DialogDescription>
                 </DialogHeader>
 
                 <form class="space-y-4" @submit.prevent="submit">
@@ -260,6 +287,19 @@ async function confirmDelete(): Promise<void> {
                 <AlertDialogFooter>
                     <AlertDialogCancel :disabled="processing">Batal</AlertDialogCancel>
                     <AlertDialogAction :disabled="processing" @click="confirmDelete">Hapus</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog :open="bulkDeleteOpen" @update:open="(open) => !open && (bulkDeleteOpen = false)">
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Hapus {{ selectedIds.length }} template?</AlertDialogTitle>
+                    <AlertDialogDescription>Template yang dipilih tidak akan muncul lagi di daftar shortcut chat.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel :disabled="processing">Batal</AlertDialogCancel>
+                    <AlertDialogAction :disabled="processing" @click="confirmBulkDelete">Hapus</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

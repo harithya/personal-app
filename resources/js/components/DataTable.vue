@@ -40,6 +40,7 @@ const emit = defineEmits<{
     (e: 'search', value: string): void;
     (e: 'page', page: number): void;
     (e: 'per-page', perPage: number): void;
+    (e: 'selection-change', keys: string[]): void;
 }>();
 
 const slots = defineSlots<{
@@ -76,7 +77,7 @@ watch(searchInput, (value) => {
 watch(
     () => props.rows,
     () => {
-        selected.value = new Set();
+        setSelected(new Set());
     },
 );
 
@@ -95,8 +96,13 @@ const allSelected = computed(() => rowKeys.value.length > 0 && rowKeys.value.eve
 const someSelected = computed(() => rowKeys.value.some((key) => selected.value.has(key)));
 const headerCheckbox = computed<boolean | 'indeterminate'>(() => (allSelected.value ? true : someSelected.value ? 'indeterminate' : false));
 
+function setSelected(next: Set<string>): void {
+    selected.value = next;
+    emit('selection-change', [...next]);
+}
+
 function toggleAll(value: boolean | 'indeterminate'): void {
-    selected.value = value === true ? new Set(rowKeys.value) : new Set();
+    setSelected(value === true ? new Set(rowKeys.value) : new Set());
 }
 
 function toggleRow(key: string, value: boolean | 'indeterminate'): void {
@@ -108,7 +114,7 @@ function toggleRow(key: string, value: boolean | 'indeterminate'): void {
         next.delete(key);
     }
 
-    selected.value = next;
+    setSelected(next);
 }
 
 const currentPage = computed(() => props.pagination?.current_page ?? 1);
@@ -187,7 +193,7 @@ function goTo(page: number): void {
                 </TableBody>
             </Table>
 
-            <div v-if="pagination" class="flex flex-col items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground sm:flex-row">
+            <div v-if="pagination" class="flex flex-col items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground sm:flex-row">
                 <p>{{ selectable ? `${selected.size} dari ${total} baris dipilih.` : `Menampilkan ${from ?? 0}–${to ?? 0} dari ${total} baris.` }}</p>
 
                 <div class="flex flex-wrap items-center gap-3">

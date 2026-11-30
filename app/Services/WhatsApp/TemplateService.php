@@ -76,4 +76,12 @@ class TemplateService
     {
         $this->repository->delete($template);
     }
+
+    /**
+     * @param  array<int, int>  $ids
+     */
+    public function deleteMany(User $user, array $ids): int
+    {
+        return $this->repository->deleteMany($user, $ids);
+    }
 }

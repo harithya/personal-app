@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { HttpError, http } from '@/lib/http';
-import { destroy, store, update } from '@/routes/app/templates';
+import { bulkDestroy, destroy, store, update } from '@/routes/app/templates';
 import type { WhatsAppMessageTemplate } from '@/types/whatsapp';
 
 export type TemplatePayload = {
@@ -94,5 +94,32 @@ export function useTemplateActions(onChanged: () => void) {
         }
     }
 
-    return { processing, error, fieldErrors, create, save, remove };
+    async function removeMany(ids: number[]): Promise<boolean> {
+        processing.value = true;
+        error.value = null;
+        fieldErrors.value = {};
+
+        try {
+            await http.delete(bulkDestroy.url(), { ids });
+            onChanged();
+
+            return true;
+        } catch (exception) {
+            fail(exception);
+
+            return false;
+        } finally {
+            processing.value = false;
+        }
+    }
+
+    return {
+        processing,
+        error,
+        fieldErrors,
+        create,
+        save,
+        remove,
+        removeMany,
+    };
 }

@@ -74,6 +74,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::patch('/app/templates/{template}', [TemplateController::class, 'update'])->name('app.templates.update');
 
+    Route::delete('/app/templates/bulk', [TemplateController::class, 'bulkDestroy'])->name('app.templates.bulk-destroy');
+
     Route::delete('/app/templates/{template}', [TemplateController::class, 'destroy'])->name('app.templates.destroy');
 
     Route::post('/app/whatsapp/labels', [LabelController::class, 'store'])->name('app.whatsapp.labels.store');

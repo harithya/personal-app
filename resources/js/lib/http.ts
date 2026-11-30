@@ -92,5 +92,6 @@ export const http = {
         request<T>('PUT', url, body),
     patch: <T>(url: string, body?: unknown): Promise<T> =>
         request<T>('PATCH', url, body),
-    delete: <T>(url: string): Promise<T> => request<T>('DELETE', url),
+    delete: <T>(url: string, body?: unknown): Promise<T> =>
+        request<T>('DELETE', url, body),
 };

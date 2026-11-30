@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\WhatsApp;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\WhatsApp\BulkDestroyTemplateRequest;
 use App\Http\Requests\WhatsApp\StoreTemplateRequest;
 use App\Http\Requests\WhatsApp\UpdateTemplateRequest;
 use App\Http\Resources\WhatsApp\MessageTemplateResource;
@@ -59,6 +60,16 @@ class TemplateController extends Controller
     public function destroy(WhatsAppMessageTemplate $template): Response
     {
         $this->templates->delete($template);
+
+        return response()->noContent();
+    }
+
+    public function bulkDestroy(BulkDestroyTemplateRequest $request): Response
+    {
+        /** @var array<int, int> $ids */
+        $ids = $request->validated('ids');
+
+        $this->templates->deleteMany($request->user(), $ids);
 
         return response()->noContent();
     }

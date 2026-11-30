@@ -86,6 +86,26 @@ test('cannot update or delete another user template', function () {
         ->assertNotFound();
 });
 
+test('bulk deletes only the current user templates', function () {
+    $first = WhatsAppMessageTemplate::factory()->create();
+    $second = WhatsAppMessageTemplate::factory()->create();
+    $other = WhatsAppMessageTemplate::factory()->for(User::factory())->create();
+
+    $this->deleteJson(route('app.templates.bulk-destroy'), [
+        'ids' => [$first->id, $second->id, $other->id],
+    ])->assertNoContent();
+
+    $this->assertDatabaseMissing('whatsapp_message_templates', ['id' => $first->id]);
+    $this->assertDatabaseMissing('whatsapp_message_templates', ['id' => $second->id]);
+    $this->assertDatabaseHas('whatsapp_message_templates', ['id' => $other->id]);
+});
+
+test('requires at least one id to bulk delete templates', function () {
+    $this->deleteJson(route('app.templates.bulk-destroy'), ['ids' => []])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('ids');
+});
+
 test('shares templates with the master data page and the chat page', function () {
     $template = WhatsAppMessageTemplate::factory()->create(['shortcut' => 'salam']);
     WhatsAppMessageTemplate::factory()->for(User::factory())->create(['shortcut' => 'oranglain']);
