@@ -8,7 +8,7 @@ const props = defineProps<{
 </script>
 
 <template>
-    <th data-slot="table-head" :class="cn('h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-muted-foreground', props.class)">
+    <th data-slot="table-head" :class="cn('h-12 px-3 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0', props.class)">
         <slot />
     </th>
 </template>

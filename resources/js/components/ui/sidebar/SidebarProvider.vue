@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import type { HTMLAttributes, Ref } from 'vue';
-import { useEventListener, useMediaQuery, useVModel } from '@vueuse/core';
+import { defaultDocument, useEventListener, useMediaQuery, useVModel } from '@vueuse/core';
 import { cn } from 'cn';
 import { TooltipProvider } from 'reka-ui';
 import { computed, ref } from 'vue';
 import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_KEYBOARD_SHORTCUT, SIDEBAR_MOBILE_BREAKPOINT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils';
-
-const SIDEBAR_STORAGE_KEY = 'sidebar_state';
 
 const props = withDefaults(
     defineProps<{
@@ -15,7 +13,7 @@ const props = withDefaults(
         class?: HTMLAttributes['class'];
     }>(),
     {
-        defaultOpen: undefined,
+        defaultOpen: !defaultDocument?.cookie.includes(`${SIDEBAR_COOKIE_NAME}=false`),
         open: undefined,
     },
 );
@@ -24,39 +22,18 @@ const emits = defineEmits<{
     'update:open': [open: boolean];
 }>();
 
-/**
- * Read the persisted state at component creation, not at module load. A module
- * level default would pin the value from the first page load, so collapsing the
- * sidebar would be forgotten after an Inertia navigation.
- */
-function storedOpen(): boolean {
-    if (typeof document === 'undefined') {
-        return true;
-    }
-
-    const local = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
-
-    if (local !== null) {
-        return local !== 'false';
-    }
-
-    return !document.cookie.includes(`${SIDEBAR_COOKIE_NAME}=false`);
-}
-
 const isMobile = useMediaQuery(`(max-width: ${SIDEBAR_MOBILE_BREAKPOINT - 1}px)`);
 const openMobile = ref(false);
-const defaultOpen = props.defaultOpen ?? storedOpen();
 
 const open = useVModel(props, 'open', emits, {
-    defaultValue: defaultOpen,
+    defaultValue: props.defaultOpen ?? false,
     passive: (props.open === undefined) as false,
 }) as Ref<boolean>;
 
 function setOpen(value: boolean) {
     open.value = value; // emits('update:open', value)
 
-    // Persist to both stores: localStorage survives even when cookies are blocked.
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(open.value));
+    // This sets the cookie to keep the sidebar state.
     document.cookie = `${SIDEBAR_COOKIE_NAME}=${open.value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
 }
 

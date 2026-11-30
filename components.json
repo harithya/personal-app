@@ -1,7 +1,7 @@
 {
     "$schema": "https://shadcn-vue.com/schema.json",
-    "style": "reka-vega",
-    "font": "inter",
+    "style": "reka-luma",
+    "font": "instrument-sans",
     "typescript": true,
     "tailwind": {
         "config": "",
@@ -20,5 +20,7 @@
         "lib": "@/lib",
         "composables": "@/composables"
     },
+    "menuColor": "default",
+    "menuAccent": "subtle",
     "registries": {}
 }

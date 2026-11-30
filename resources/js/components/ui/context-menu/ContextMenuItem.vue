@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { ContextMenuItemProps } from 'reka-ui';
+import type { ContextMenuItemEmits, ContextMenuItemProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 import { reactiveOmit } from '@vueuse/core';
 import { cn } from 'cn';
-import { ContextMenuItem, useForwardProps } from 'reka-ui';
+import { ContextMenuItem, useForwardPropsEmits } from 'reka-ui';
 
 const props = withDefaults(
     defineProps<
         ContextMenuItemProps & {
             class?: HTMLAttributes['class'];
+            inset?: boolean;
             variant?: 'default' | 'destructive';
         }
     >(),
@@ -16,20 +17,22 @@ const props = withDefaults(
         variant: 'default',
     },
 );
+const emits = defineEmits<ContextMenuItemEmits>();
 
-const delegatedProps = reactiveOmit(props, 'variant', 'class');
+const delegatedProps = reactiveOmit(props, 'class');
 
-const forwardedProps = useForwardProps(delegatedProps);
+const forwarded = useForwardPropsEmits(delegatedProps, emits);
 </script>
 
 <template>
     <ContextMenuItem
         data-slot="context-menu-item"
+        :data-inset="inset ? '' : undefined"
         :data-variant="variant"
-        v-bind="forwardedProps"
+        v-bind="forwarded"
         :class="
             cn(
-                'relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4',
+                'group/context-menu-item relative flex cursor-default items-center gap-2.5 rounded-2xl px-3 py-2 text-sm font-medium outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-9.5 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4 focus:*:[svg]:text-accent-foreground data-[variant=destructive]:*:[svg]:text-destructive',
                 props.class,
             )
         ">

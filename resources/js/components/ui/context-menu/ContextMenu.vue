@@ -9,7 +9,7 @@ const forwarded = useForwardPropsEmits(props, emits);
 </script>
 
 <template>
-    <ContextMenuRoot v-slot="slotProps" data-slot="context-menu" v-bind="forwarded">
-        <slot v-bind="slotProps" />
+    <ContextMenuRoot data-slot="context-menu" v-bind="forwarded">
+        <slot />
     </ContextMenuRoot>
 </template>
