@@ -44,10 +44,15 @@ if [ "${RUN_QUEUE_WORKER:-true}" = "true" ] && [ "${QUEUE_CONNECTION:-database}"
     echo "Starting queue worker..."
     (
         while true; do
-            su -s /bin/sh www-data -c "php artisan queue:work --tries=3 --backoff=5 --max-time=3600 --sleep=1" || true
+            su-exec www-data php artisan queue:work --tries=3 --backoff=5 --max-time=3600 --sleep=1 || true
             sleep 2
         done
     ) &
 fi
 
-exec apache2-foreground
+# PHP-FPM handles PHP behind Caddy (fastcgi at 127.0.0.1:9000).
+echo "Starting PHP-FPM..."
+php-fpm -D
+
+echo "Starting Caddy..."
+exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

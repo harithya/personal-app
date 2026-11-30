@@ -1,41 +1,106 @@
-FROM php:8.4-apache
+# syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=22
+# ---------------------------------------------------------------------------
+# Base PHP runtime (Alpine) with the extensions the app needs.
+# Build-only dependencies are removed in the same layer so they never reach
+# the final image.
+# ---------------------------------------------------------------------------
+FROM php:8.4-fpm-alpine AS php
 
-ENV COMPOSER_ALLOW_SUPERUSER=1
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
+RUN apk add --no-cache \
         ca-certificates \
-        curl \
-        git \
-        gnupg \
-        libicu-dev \
-        libonig-dev \
+        icu-libs \
+        libzip \
+        oniguruma \
+        su-exec \
+    && apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        icu-dev \
+        oniguruma-dev \
         libzip-dev \
-        unzip \
-    && docker-php-ext-install pdo_mysql mbstring bcmath zip intl \
-    && curl -fsSL "https://deb.nodesource.com/setup_${NODE_VERSION}.x" | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-RUN a2enmod rewrite
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql mbstring bcmath zip intl \
+    && apk del .build-deps
 
 WORKDIR /var/www/html
 
-COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
-COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+# ---------------------------------------------------------------------------
+# Composer dependencies (production only).
+# ---------------------------------------------------------------------------
+FROM php AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
 
 COPY . .
 
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
-    && npm ci \
-    && npm run build \
-    && rm -rf node_modules \
-    && chmod +x /usr/local/bin/entrypoint.sh \
+RUN composer install \
+        --no-dev \
+        --no-interaction \
+        --prefer-dist \
+        --optimize-autoloader \
+        --no-scripts
+
+# ---------------------------------------------------------------------------
+# Frontend build. Based on PHP (Debian) because the Wayfinder Vite plugin
+# shells out to `php artisan wayfinder:generate` during the build.
+# Node is copied in from the official image so the glibc-only build tooling
+# resolves.
+# ---------------------------------------------------------------------------
+FROM php:8.4-cli-bookworm AS assets
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libicu-dev \
+        libonig-dev \
+        libstdc++6 \
+        libzip-dev \
+        unzip \
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql mbstring bcmath zip intl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+
+RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
+
+COPY . .
+
+COPY --from=vendor /app/vendor ./vendor
+
+RUN npm run build
+
+# ---------------------------------------------------------------------------
+# Final runtime image: PHP-FPM + Caddy.
+# ---------------------------------------------------------------------------
+FROM php AS app
+
+# Caddy is a single static binary; copy it from the official image.
+COPY --from=caddy:2-alpine /usr/bin/caddy /usr/bin/caddy
+
+WORKDIR /var/www/html
+
+COPY --from=vendor /app/vendor ./vendor
+COPY . .
+COPY --from=assets /app/public/build ./public/build
+
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && mkdir -p \
+        bootstrap/cache \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
     && chown -R www-data:www-data storage bootstrap/cache
 
 EXPOSE 80
