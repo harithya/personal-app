@@ -924,7 +924,7 @@ function onPaste(event: ClipboardEvent): void {
                     </Button>
                 </div>
 
-                <div ref="messageViewport" class="min-h-0 flex-1 overflow-y-auto" @scroll="onChatScroll">
+                <div ref="messageViewport" class="min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden" @scroll="onChatScroll">
                     <div class="flex flex-col gap-2 p-4">
                         <p v-if="messageList.length === 0" class="py-12 text-center text-xs text-muted-foreground">Belum ada pesan tersimpan untuk percakapan ini.</p>
                         <p v-else-if="isSearchingMessages && visibleMessages.length === 0" class="py-12 text-center text-xs text-muted-foreground">Tidak ada pesan yang cocok.</p>
