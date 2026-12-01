@@ -28,7 +28,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppShell from '@/components/AppShell.vue';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
@@ -1309,12 +1309,10 @@ function onPaste(event: ClipboardEvent): void {
                                         <Pin v-else />
                                         {{ item.is_pinned ? 'Lepas pin' : 'Pin chat' }}
                                     </ContextMenuItem>
-                                    <ContextMenuSeparator />
                                     <ContextMenuItem @select="markChatUnread(item)">
                                         <Mail />
                                         Tandai belum dibaca
                                     </ContextMenuItem>
-                                    <ContextMenuSeparator />
                                     <ContextMenuItem @select="openLabelDialog(item)">
                                         <Tag />
                                         Label
