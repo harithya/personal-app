@@ -210,12 +210,12 @@ async function requestPairing(): Promise<void> {
     <Dialog v-model:open="isOpen">
         <DialogContent class="sm:max-w-lg">
             <DialogHeader>
-                <DialogTitle>{{ isExistingDevice ? `Hubungkan ${device?.name}` : 'Tambah akun WhatsApp' }}</DialogTitle>
+                <DialogTitle>{{ isExistingDevice ? `Hubungkan ${device?.name}` : 'Tambah channel WhatsApp' }}</DialogTitle>
                 <DialogDescription>
                     {{
                         isExistingDevice
                             ? 'Pilih QR code atau kode pairing untuk menautkan perangkat ini.'
-                            : 'Setiap akun tersimpan sebagai device sendiri. Kamu bisa menautkan beberapa nomor sekaligus.'
+                            : 'Setiap channel tersimpan sebagai perangkat sendiri. Kamu bisa menautkan beberapa nomor sekaligus.'
                     }}
                 </DialogDescription>
             </DialogHeader>
@@ -233,7 +233,7 @@ async function requestPairing(): Promise<void> {
                     <Loader2 v-if="isCreating" class="animate-spin" />
                     Lanjutkan
                 </Button>
-                <p class="text-xs text-muted-foreground">Nama dipakai untuk membedakan akun di daftar perangkat.</p>
+                <p class="text-xs text-muted-foreground">Nama dipakai untuk membedakan channel di daftar perangkat.</p>
             </div>
 
             <Tabs v-else default-value="qr" class="flex-col gap-4">

@@ -1040,7 +1040,7 @@ function onPaste(event: ClipboardEvent): void {
         <template #actions>
             <Button v-if="!selectedAccount" size="sm" type="button" class="gap-1" @click="openPairing(null)">
                 <Plus class="size-3.5" />
-                Tambah akun
+                Tambah channel
             </Button>
             <DropdownMenu v-if="selectedAccount">
                 <DropdownMenuTrigger as-child>
@@ -1080,7 +1080,7 @@ function onPaste(event: ClipboardEvent): void {
                     <AlertDialogTitle>Hapus perangkat?</AlertDialogTitle>
                     <AlertDialogDescription>
                         <span class="font-medium text-foreground">{{ pendingDelete?.name }}</span>
-                        akan dilepas dari akun ini. Riwayat chat di perangkatmu tidak terhapus.
+                        akan dilepas dari channel ini. Riwayat chat di perangkatmu tidak terhapus.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <p v-if="actionError" class="text-sm text-destructive">{{ actionError }}</p>
@@ -1114,6 +1114,7 @@ function onPaste(event: ClipboardEvent): void {
                         :name="item.name"
                         :phone="formatter.phone(item.phone_number)"
                         :initials="formatter.initials(item.name)"
+                        :seed="item.gowa_device_id"
                         :status="item.status"
                         :chats="item.chats_count"
                         :unread="item.unread_count"
@@ -1157,7 +1158,7 @@ function onPaste(event: ClipboardEvent): void {
                             <MessageSquareOff />
                         </EmptyMedia>
                         <EmptyTitle>Tidak ada perangkat</EmptyTitle>
-                        <EmptyDescription>Belum ada akun pada filter ini.</EmptyDescription>
+                        <EmptyDescription>Belum ada channel pada filter ini.</EmptyDescription>
                     </EmptyHeader>
                 </Empty>
             </ScrollArea>

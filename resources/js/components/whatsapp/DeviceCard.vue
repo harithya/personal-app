@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { PhChat, PhChats } from '@phosphor-icons/vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { avatarColor } from '@/lib/avatar-color';
 import { cn } from 'cn';
 
 type AccountStatus = 'connected' | 'pairing' | 'disconnected';
@@ -13,6 +14,7 @@ const props = withDefaults(
         phone: string;
         initials: string;
         href: string;
+        seed: string;
         status?: AccountStatus;
         chats?: number;
         unread?: number;
@@ -49,7 +51,7 @@ const statusLabel: Record<AccountStatus, string> = {
             <div class="flex items-start gap-3 pr-8">
                 <div class="relative shrink-0">
                     <Avatar class="size-11">
-                        <AvatarFallback class="text-sm font-medium">{{ props.initials }}</AvatarFallback>
+                        <AvatarFallback :class="cn('text-sm font-semibold text-white', avatarColor(props.seed))">{{ props.initials }}</AvatarFallback>
                     </Avatar>
                     <span :class="cn('absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card', dotClass[props.status])" />
                 </div>
