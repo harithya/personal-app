@@ -4,7 +4,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { PhDotsThreeVertical, PhPencilSimple, PhPlus, PhTrash } from '@phosphor-icons/vue';
 import AppShell from '@/components/AppShell.vue';
 import DataTable from '@/components/DataTable.vue';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -135,12 +135,15 @@ async function toggleActive(template: WhatsAppMessageTemplate): Promise<void> {
 }
 
 async function confirmDelete(): Promise<void> {
-    if (pendingDelete.value === null) {
+    const template = pendingDelete.value;
+
+    if (template === null) {
         return;
     }
 
-    await remove(pendingDelete.value);
-    pendingDelete.value = null;
+    if (await remove(template)) {
+        pendingDelete.value = null;
+    }
 }
 
 async function confirmBulkDelete(): Promise<void> {
@@ -284,9 +287,10 @@ async function confirmBulkDelete(): Promise<void> {
                         Template <span class="font-medium text-foreground">{{ pendingDelete?.name }}</span> tidak akan muncul lagi di daftar shortcut chat.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
+                <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
                 <AlertDialogFooter>
                     <AlertDialogCancel :disabled="processing">Batal</AlertDialogCancel>
-                    <AlertDialogAction :disabled="processing" @click="confirmDelete">Hapus</AlertDialogAction>
+                    <Button variant="destructive" type="button" :disabled="processing" @click="confirmDelete">Hapus</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
@@ -297,9 +301,10 @@ async function confirmBulkDelete(): Promise<void> {
                     <AlertDialogTitle>Hapus {{ selectedIds.length }} template?</AlertDialogTitle>
                     <AlertDialogDescription>Template yang dipilih tidak akan muncul lagi di daftar shortcut chat.</AlertDialogDescription>
                 </AlertDialogHeader>
+                <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
                 <AlertDialogFooter>
                     <AlertDialogCancel :disabled="processing">Batal</AlertDialogCancel>
-                    <AlertDialogAction :disabled="processing" @click="confirmBulkDelete">Hapus</AlertDialogAction>
+                    <Button variant="destructive" type="button" :disabled="processing" @click="confirmBulkDelete">Hapus</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

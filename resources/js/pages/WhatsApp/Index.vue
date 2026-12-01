@@ -24,7 +24,7 @@ import {
 import { PhDotsThreeVertical, PhFileText, PhLinkBreak, PhLinkSimple, PhMagnifyingGlass, PhPaperclip, PhPencilSimple, PhTrash } from '@phosphor-icons/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '@/components/AppShell.vue';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -785,10 +785,13 @@ function closeEditDialog(open: boolean): void {
 
 async function confirmDelete(): Promise<void> {
     const device = pendingDelete.value;
-    pendingDelete.value = null;
 
-    if (device) {
-        await remove(device);
+    if (device === null) {
+        return;
+    }
+
+    if (await remove(device)) {
+        pendingDelete.value = null;
     }
 }
 
@@ -1063,9 +1066,10 @@ function onPaste(event: ClipboardEvent): void {
                         akan dilepas dari akun ini. Riwayat chat di perangkatmu tidak terhapus.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
+                <p v-if="actionError" class="text-sm text-destructive">{{ actionError }}</p>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>Batal</AlertDialogCancel>
-                    <AlertDialogAction @click="confirmDelete">Hapus</AlertDialogAction>
+                    <AlertDialogCancel :disabled="processingId !== null">Batal</AlertDialogCancel>
+                    <Button variant="destructive" type="button" :disabled="processingId !== null" @click="confirmDelete">Hapus</Button>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
