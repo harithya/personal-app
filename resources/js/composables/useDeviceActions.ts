@@ -50,5 +50,5 @@ export function useDeviceActions(onChanged: () => void) {
 }
 
 export function reloadDevices(): void {
-    router.reload({ only: ['devices'] });
+    router.reload({ only: ['devices', 'sidebarDevices'] });
 }

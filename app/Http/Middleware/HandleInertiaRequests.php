@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\WhatsAppDevice;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +43,17 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'sidebarDevices' => fn (): array => $request->user() === null
+                ? []
+                : $request->user()->whatsappDevices()
+                    ->orderBy('name')
+                    ->get(['gowa_device_id', 'name', 'status'])
+                    ->map(fn (WhatsAppDevice $device): array => [
+                        'gowa_device_id' => $device->gowa_device_id,
+                        'name' => $device->name,
+                        'is_connected' => $device->isConnected(),
+                    ])
+                    ->all(),
             'flash' => [
                 'status' => fn (): ?string => $request->session()->get('status'),
             ],

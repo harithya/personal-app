@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Archive,
     ArchiveX,
@@ -78,8 +78,25 @@ const props = defineProps<{
     templates: WhatsAppMessageTemplate[];
 }>();
 
+const page = usePage();
 const formatter = useWhatsAppFormat();
 const chatAvatar = useChatAvatar();
+
+watch(
+    () => page.url,
+    (url) => {
+        if (!url.includes('pair=')) {
+            return;
+        }
+
+        openPairing(null);
+
+        const next = new URL(window.location.href);
+        next.searchParams.delete('pair');
+        window.history.replaceState(window.history.state, '', next);
+    },
+    { immediate: true },
+);
 
 const devices = computed(() => props.devices);
 const { filter, filtered, setFilter } = useDeviceFilter(devices);

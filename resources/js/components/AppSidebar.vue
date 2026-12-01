@@ -2,7 +2,7 @@
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
+import { PhCaretRight, PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhPlus, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -67,6 +67,38 @@ function isActive(url?: string): boolean {
 const { state } = useSidebar();
 const { sidebarVariant } = useSidebarVariant();
 
+type SidebarDevice = {
+    gowa_device_id: string;
+    name: string;
+    is_connected: boolean;
+};
+
+const devices = computed<SidebarDevice[]>(() => (page.props.sidebarDevices as SidebarDevice[] | undefined) ?? []);
+
+const deviceColors = ['bg-blue-500', 'bg-violet-500', 'bg-orange-500', 'bg-emerald-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500', 'bg-indigo-500'];
+
+function deviceUrl(device: SidebarDevice): string {
+    return `/app/whatsapp/${encodeURIComponent(device.gowa_device_id)}`;
+}
+
+function deviceInitial(device: SidebarDevice): string {
+    return device.name.trim().charAt(0).toUpperCase() || '?';
+}
+
+function deviceColor(device: SidebarDevice): string {
+    let hash = 0;
+
+    for (const character of device.gowa_device_id) {
+        hash = (hash * 31 + character.charCodeAt(0)) % deviceColors.length;
+    }
+
+    return deviceColors[hash] ?? deviceColors[0];
+}
+
+function addDevice(): void {
+    router.visit(`/app/whatsapp?pair=${Date.now()}`);
+}
+
 const groups: NavGroup[] = [
     {
         label: 'Overview',
@@ -111,6 +143,36 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                                 </component>
                             </SidebarMenuButton>
                             <SidebarMenuBadge v-if="item.badge">{{ item.badge }}</SidebarMenuBadge>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </SidebarGroupContent>
+            </SidebarGroup>
+            <SidebarGroup>
+                <SidebarGroupLabel class="justify-between gap-1 pr-1">
+                    <span>Perangkat</span>
+                    <button
+                        type="button"
+                        class="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                        aria-label="Tambah perangkat"
+                        @click="addDevice">
+                        <PhPlus :size="14" />
+                    </button>
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                    <SidebarMenu>
+                        <SidebarMenuItem v-for="device in devices" :key="device.gowa_device_id">
+                            <SidebarMenuButton :is-active="isActive(deviceUrl(device))" :tooltip="device.name" :class="isActive(deviceUrl(device)) && activeItemClass" as-child>
+                                <Link :href="deviceUrl(device)">
+                                    <span :class="['flex size-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white', deviceColor(device)]">
+                                        {{ deviceInitial(device) }}
+                                    </span>
+                                    <span class="truncate">{{ device.name }}</span>
+                                    <PhCaretRight class="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" :size="14" />
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <SidebarMenuItem v-if="devices.length === 0">
+                            <span class="block px-2 py-1.5 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">Belum ada perangkat</span>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroupContent>
