@@ -17,6 +17,7 @@ use App\Http\Controllers\WhatsApp\ChatReadAllController;
 use App\Http\Controllers\WhatsApp\ChatUnreadController;
 use App\Http\Controllers\WhatsApp\DeviceController;
 use App\Http\Controllers\WhatsApp\LabelController;
+use App\Http\Controllers\WhatsApp\LinkPreviewController;
 use App\Http\Controllers\WhatsApp\MessageController;
 use App\Http\Controllers\WhatsApp\MessageMediaController;
 use App\Http\Controllers\WhatsApp\MessageStarController;
@@ -119,6 +120,10 @@ Route::middleware('auth')->group(function (): void {
         ->name('app.whatsapp.messages.media');
 
     Route::post('/app/whatsapp/{device}/{chat}/messages', [MessageController::class, 'store'])->name('app.whatsapp.messages.store');
+
+    Route::get('/app/whatsapp/link-preview', LinkPreviewController::class)
+        ->middleware('throttle:60,1')
+        ->name('app.whatsapp.link-preview');
 
     Route::get('/app/whatsapp', [WhatsAppController::class, 'index'])->name('app.whatsapp');
 

@@ -48,6 +48,7 @@ import EmojiPicker from '@/components/whatsapp/EmojiPicker.vue';
 import DeviceCard from '@/components/whatsapp/DeviceCard.vue';
 import DeviceEditDialog from '@/components/whatsapp/DeviceEditDialog.vue';
 import MessageStatus from '@/components/whatsapp/MessageStatus.vue';
+import MessageText from '@/components/whatsapp/MessageText.vue';
 import PairDeviceDialog from '@/components/whatsapp/PairDeviceDialog.vue';
 import StarredMessagesDialog from '@/components/whatsapp/StarredMessagesDialog.vue';
 import { useChatAvatar } from '@/composables/useChatAvatar';
@@ -1454,12 +1455,8 @@ function onPaste(event: ClipboardEvent): void {
                                         <span class="min-w-0 flex-1 truncate text-sm">{{ message.media_filename ?? 'Dokumen' }}</span>
                                         <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.media_size) }}</span>
                                     </a>
-                                    <p v-else class="text-sm break-words whitespace-pre-line">
-                                        {{ message.body ?? `[${message.type}]` }}
-                                    </p>
-                                    <p v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm break-words whitespace-pre-line">
-                                        {{ message.body }}
-                                    </p>
+                                    <MessageText v-else class="text-sm" :text="message.body ?? `[${message.type}]`" :outgoing="message.is_outgoing" />
+                                    <MessageText v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm" :text="message.body" :outgoing="message.is_outgoing" />
                                     <span
                                         :class="message.is_outgoing ? 'text-primary-foreground/70 dark:text-muted-foreground' : 'text-muted-foreground'"
                                         class="mt-1 flex items-center justify-end gap-1 text-[10px]">
