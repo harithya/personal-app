@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ArrowLeft, BookmarkX, ChevronRight, FileText, Loader2, Star, StarOff } from '@lucide/vue';
+import { BookmarkX, ChevronRight, FileText, Loader2, Star, StarOff, X } from '@lucide/vue';
 import { PhDotsThreeVertical, PhMagnifyingGlass } from '@phosphor-icons/vue';
 import { computed, ref, watch } from 'vue';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -136,7 +136,7 @@ function preview(message: WhatsAppStarredMessage): string {
         <SheetContent side="left" :show-close-button="false" class="w-full gap-0 p-0 sm:max-w-sm">
             <SheetHeader class="flex-row items-center gap-1 space-y-0 border-b p-2">
                 <Button variant="ghost" size="icon-sm" type="button" aria-label="Tutup" @click="emit('update:open', false)">
-                    <ArrowLeft class="size-4" />
+                    <X class="size-4" />
                 </Button>
                 <SheetTitle class="min-w-0 flex-1 truncate text-sm font-medium">Pesan berbintang</SheetTitle>
                 <DropdownMenu>
@@ -146,13 +146,11 @@ function preview(message: WhatsAppStarredMessage): string {
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" class="w-auto whitespace-nowrap">
-                        <DropdownMenuItem :disabled="loading || props.device === null" @select="load">Muat ulang</DropdownMenuItem>
                         <DropdownMenuItem variant="destructive" class="gap-2" :disabled="loading || clearing || props.device === null || messages.length === 0" @select="clearDialogOpen = true">
                             <Loader2 v-if="clearing" class="animate-spin" />
                             <StarOff v-else />
                             Hapus semua bintang
                         </DropdownMenuItem>
-                        <DropdownMenuItem @select="emit('update:open', false)">Tutup</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SheetHeader>
