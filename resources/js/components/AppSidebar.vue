@@ -2,7 +2,7 @@
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretRight, PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
+import { PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -153,7 +153,6 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                                         {{ deviceInitial(device) }}
                                     </span>
                                     <span class="truncate">{{ device.name }}</span>
-                                    <PhCaretRight class="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" weight="duotone" :size="12" />
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
