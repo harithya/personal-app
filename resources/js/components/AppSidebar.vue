@@ -145,7 +145,7 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                                         {{ deviceInitial(device) }}
                                     </span>
                                     <span class="truncate">{{ device.name }}</span>
-                                    <PhCaretRight class="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" weight="duotone" :size="14" />
+                                    <PhCaretRight class="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" weight="duotone" :size="12" />
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
