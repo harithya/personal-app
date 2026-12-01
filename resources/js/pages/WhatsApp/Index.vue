@@ -36,6 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Textarea } from '@/components/ui/textarea';
 import ChatInfoPanel from '@/components/whatsapp/ChatInfoPanel.vue';
 import ChatLabelFilter from '@/components/whatsapp/ChatLabelFilter.vue';
@@ -1145,39 +1146,59 @@ function onPaste(event: ClipboardEvent): void {
             <aside class="flex w-full min-w-0 flex-col border-r md:w-80 md:shrink-0">
                 <div class="flex h-14 shrink-0 items-center gap-1 border-b px-2">
                     <template v-if="selectingChats">
-                        <Button variant="ghost" size="icon-sm" type="button" aria-label="Batal pilih" @click="stopChatSelection">
-                            <X class="size-4" />
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <Button variant="ghost" size="icon-sm" type="button" aria-label="Batal pilih" @click="stopChatSelection">
+                                    <X class="size-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Batal pilih</TooltipContent>
+                        </Tooltip>
                         <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ selectedChatJids.length }} dipilih</span>
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            type="button"
-                            :disabled="selectedChatJids.length === 0 || bulkProcessing"
-                            :aria-label="chatArchived ? 'Keluarkan dari arsip' : 'Arsipkan'"
-                            @click="runBulkChatAction(chatArchived ? 'unarchive' : 'archive')">
-                            <Loader2 v-if="bulkProcessing" class="animate-spin" />
-                            <ArchiveX v-else-if="chatArchived" />
-                            <Archive v-else />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            type="button"
-                            aria-label="Tandai sudah dibaca"
-                            :disabled="selectedChatJids.length === 0 || bulkProcessing"
-                            @click="runBulkChatAction('read')">
-                            <CheckCheck />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            type="button"
-                            aria-label="Tandai belum dibaca"
-                            :disabled="selectedChatJids.length === 0 || bulkProcessing"
-                            @click="runBulkChatAction('unread')">
-                            <Mail />
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    :disabled="selectedChatJids.length === 0 || bulkProcessing"
+                                    :aria-label="chatArchived ? 'Keluarkan dari arsip' : 'Arsipkan'"
+                                    @click="runBulkChatAction(chatArchived ? 'unarchive' : 'archive')">
+                                    <Loader2 v-if="bulkProcessing" class="animate-spin" />
+                                    <ArchiveX v-else-if="chatArchived" />
+                                    <Archive v-else />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>{{ chatArchived ? 'Keluarkan dari arsip' : 'Arsipkan' }}</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    aria-label="Tandai sudah dibaca"
+                                    :disabled="selectedChatJids.length === 0 || bulkProcessing"
+                                    @click="runBulkChatAction('read')">
+                                    <CheckCheck />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tandai sudah dibaca</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    type="button"
+                                    aria-label="Tandai belum dibaca"
+                                    :disabled="selectedChatJids.length === 0 || bulkProcessing"
+                                    @click="runBulkChatAction('unread')">
+                                    <Mail />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Tandai belum dibaca</TooltipContent>
+                        </Tooltip>
                     </template>
                     <template v-else-if="chatArchived">
                         <Button variant="ghost" size="icon-sm" type="button" aria-label="Kembali" @click="setChatArchived(false)">
