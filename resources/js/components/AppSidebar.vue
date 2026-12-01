@@ -75,12 +75,24 @@ type SidebarDevice = {
 
 const devices = computed<SidebarDevice[]>(() => (page.props.sidebarDevices as SidebarDevice[] | undefined) ?? []);
 
+const deviceColors = ['bg-blue-500', 'bg-violet-500', 'bg-orange-500', 'bg-emerald-500', 'bg-rose-500', 'bg-cyan-500', 'bg-amber-500', 'bg-indigo-500'];
+
 function deviceUrl(device: SidebarDevice): string {
     return `/app/whatsapp/${encodeURIComponent(device.gowa_device_id)}`;
 }
 
 function deviceInitial(device: SidebarDevice): string {
     return device.name.trim().charAt(0).toUpperCase() || '?';
+}
+
+function deviceColor(device: SidebarDevice): string {
+    let hash = 0;
+
+    for (const character of device.gowa_device_id) {
+        hash = (hash * 31 + character.charCodeAt(0)) % deviceColors.length;
+    }
+
+    return deviceColors[hash] ?? deviceColors[0];
 }
 
 function addDevice(): void {
@@ -151,9 +163,9 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                         <SidebarMenuItem v-for="device in devices" :key="device.gowa_device_id">
                             <SidebarMenuButton :tooltip="device.name" as-child>
                                 <Link :href="deviceUrl(device)">
-                                    <Avatar class="size-[18px] shrink-0">
-                                        <AvatarFallback class="text-[9px] font-semibold">{{ deviceInitial(device) }}</AvatarFallback>
-                                    </Avatar>
+                                    <span :class="['flex size-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white', deviceColor(device)]">
+                                        {{ deviceInitial(device) }}
+                                    </span>
                                     <span class="truncate">{{ device.name }}</span>
                                     <PhCaretRight class="ml-auto text-muted-foreground group-data-[collapsible=icon]:hidden" :size="14" />
                                 </Link>
