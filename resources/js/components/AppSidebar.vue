@@ -65,6 +65,14 @@ function isActive(url?: string): boolean {
 
     return page.url === url || page.url.startsWith(`${url}/`);
 }
+
+function isNavActive(url?: string): boolean {
+    if (url === '/app/whatsapp') {
+        return page.url.split('?')[0] === url;
+    }
+
+    return isActive(url);
+}
 const { state } = useSidebar();
 const { sidebarVariant } = useSidebarVariant();
 
@@ -121,7 +129,7 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                 <SidebarGroupContent>
                     <SidebarMenu>
                         <SidebarMenuItem v-for="item in group.items" :key="item.title">
-                            <SidebarMenuButton :is-active="isActive(item.url)" :tooltip="item.title" :class="isActive(item.url) && activeItemClass" as-child>
+                            <SidebarMenuButton :is-active="isNavActive(item.url)" :tooltip="item.title" :class="isNavActive(item.url) && activeItemClass" as-child>
                                 <component :is="item.url ? Link : 'button'" :href="item.url" :type="item.url ? undefined : 'button'">
                                     <component :is="item.icon" weight="duotone" :size="18" />
                                     <span>{{ item.title }}</span>
@@ -139,7 +147,7 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                 <SidebarGroupContent>
                     <SidebarMenu>
                         <SidebarMenuItem v-for="device in devices" :key="device.gowa_device_id">
-                            <SidebarMenuButton :tooltip="device.name" as-child>
+                            <SidebarMenuButton :is-active="isActive(deviceUrl(device))" :tooltip="device.name" :class="isActive(deviceUrl(device)) && activeItemClass" as-child>
                                 <Link :href="deviceUrl(device)">
                                     <span :class="['flex size-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white', avatarColor(device.gowa_device_id)]">
                                         {{ deviceInitial(device) }}
