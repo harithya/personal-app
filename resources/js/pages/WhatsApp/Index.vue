@@ -61,6 +61,7 @@ import { deviceFilterOptions, useDeviceFilter } from '@/composables/useDeviceFil
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
 import { unread as chatUnreadRoute, archive as chatArchiveRoute } from '@/routes/app/whatsapp/chat';
+import { bulk as chatBulkRoute } from '@/routes/app/whatsapp/chats';
 import type { WhatsAppChat, WhatsAppDevice, WhatsAppLabel, WhatsAppMessage, WhatsAppMessageTemplate } from '@/types/whatsapp';
 
 const props = defineProps<{
@@ -128,6 +129,9 @@ const messageQuery = ref('');
 const messageSearchBar = ref<HTMLElement | null>(null);
 const lightboxOpen = ref(false);
 const lightboxSrc = ref<string | undefined>(undefined);
+const selectingChats = ref(false);
+const selectedChatJids = ref<string[]>([]);
+const bulkProcessing = ref(false);
 const messageViewport = ref<HTMLElement | null>(null);
 const composerForm = ref<HTMLFormElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -558,6 +562,48 @@ async function markAllChatsRead(): Promise<void> {
 
     mergeChatList(payload.chats.map((chat) => ({ ...chat, unread_count: 0 })));
 }
+
+function startChatSelection(): void {
+    selectedChatJids.value = [];
+    selectingChats.value = true;
+}
+
+function stopChatSelection(): void {
+    selectingChats.value = false;
+    selectedChatJids.value = [];
+}
+
+function isChatSelected(chat: WhatsAppChat): boolean {
+    return selectedChatJids.value.includes(chat.jid);
+}
+
+function toggleChatSelection(chat: WhatsAppChat): void {
+    selectedChatJids.value = isChatSelected(chat) ? selectedChatJids.value.filter((jid) => jid !== chat.jid) : [...selectedChatJids.value, chat.jid];
+}
+
+async function runBulkChatAction(action: 'archive' | 'unarchive' | 'read' | 'unread'): Promise<void> {
+    const account = selectedAccount.value;
+
+    if (account === null || selectedChatJids.value.length === 0 || bulkProcessing.value) {
+        return;
+    }
+
+    bulkProcessing.value = true;
+
+    try {
+        const payload = await http.post<{ chats: WhatsAppChat[] }>(chatBulkRoute.url({ device: account.gowa_device_id }), {
+            action,
+            chats: selectedChatJids.value,
+        });
+
+        mergeChatList(payload.chats);
+        stopChatSelection();
+    } finally {
+        bulkProcessing.value = false;
+    }
+}
+
+watch([chatArchived, () => selectedAccount.value?.gowa_device_id], () => stopChatSelection());
 
 function openLabelDialog(chat: WhatsAppChat | null): void {
     labelDialogChat.value = chat;
@@ -991,7 +1037,7 @@ function onPaste(event: ClipboardEvent): void {
                         <Star class="size-4" />
                         Pesan berbintang
                     </DropdownMenuItem>
-                    <DropdownMenuItem>
+                    <DropdownMenuItem @select="startChatSelection">
                         <ListChecks class="size-4" />
                         Pilih Obrolan
                     </DropdownMenuItem>
@@ -1098,7 +1144,42 @@ function onPaste(event: ClipboardEvent): void {
         <div v-else class="flex h-full min-h-0">
             <aside class="flex w-full min-w-0 flex-col border-r md:w-80 md:shrink-0">
                 <div class="flex h-14 shrink-0 items-center gap-1 border-b px-2">
-                    <template v-if="chatArchived">
+                    <template v-if="selectingChats">
+                        <Button variant="ghost" size="icon-sm" type="button" aria-label="Batal pilih" @click="stopChatSelection">
+                            <X class="size-4" />
+                        </Button>
+                        <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ selectedChatJids.length }} dipilih</span>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            type="button"
+                            :disabled="selectedChatJids.length === 0 || bulkProcessing"
+                            :aria-label="chatArchived ? 'Keluarkan dari arsip' : 'Arsipkan'"
+                            @click="runBulkChatAction(chatArchived ? 'unarchive' : 'archive')">
+                            <Loader2 v-if="bulkProcessing" class="animate-spin" />
+                            <ArchiveX v-else-if="chatArchived" />
+                            <Archive v-else />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            type="button"
+                            aria-label="Tandai sudah dibaca"
+                            :disabled="selectedChatJids.length === 0 || bulkProcessing"
+                            @click="runBulkChatAction('read')">
+                            <CheckCheck />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            type="button"
+                            aria-label="Tandai belum dibaca"
+                            :disabled="selectedChatJids.length === 0 || bulkProcessing"
+                            @click="runBulkChatAction('unread')">
+                            <Mail />
+                        </Button>
+                    </template>
+                    <template v-else-if="chatArchived">
                         <Button variant="ghost" size="icon-sm" type="button" aria-label="Kembali" @click="setChatArchived(false)">
                             <ArrowLeft class="size-4" />
                         </Button>
@@ -1127,37 +1208,52 @@ function onPaste(event: ClipboardEvent): void {
 
                 <ScrollArea class="min-h-0 flex-1">
                     <div v-if="filteredChats.length" class="flex flex-col gap-0.5 p-2">
-                        <ContextMenu v-for="item in filteredChats" :key="item.id">
-                            <ContextMenuTrigger as-child>
-                                <ChatListItem
-                                    :name="item.name"
-                                    :initials="formatter.initials(item.name)"
-                                    :preview="item.last_message_preview ?? 'Belum ada pesan tersimpan'"
-                                    :time="formatter.chatTime(item.last_message_at)"
-                                    :avatar="chatAvatarUrl(item)"
-                                    :unread="item.unread_count"
-                                    :labels="item.labels"
-                                    :href="chatHref(item)"
-                                    :active="item.id === selectedChat?.id" />
-                            </ContextMenuTrigger>
+                        <template v-for="item in filteredChats" :key="item.id">
+                            <ChatListItem
+                                v-if="selectingChats"
+                                :name="item.name"
+                                :initials="formatter.initials(item.name)"
+                                :preview="item.last_message_preview ?? 'Belum ada pesan tersimpan'"
+                                :time="formatter.chatTime(item.last_message_at)"
+                                :avatar="chatAvatarUrl(item)"
+                                :unread="item.unread_count"
+                                :labels="item.labels"
+                                :active="item.id === selectedChat?.id"
+                                selectable
+                                :selected="isChatSelected(item)"
+                                @click="toggleChatSelection(item)" />
+                            <ContextMenu v-else>
+                                <ContextMenuTrigger as-child>
+                                    <ChatListItem
+                                        :name="item.name"
+                                        :initials="formatter.initials(item.name)"
+                                        :preview="item.last_message_preview ?? 'Belum ada pesan tersimpan'"
+                                        :time="formatter.chatTime(item.last_message_at)"
+                                        :avatar="chatAvatarUrl(item)"
+                                        :unread="item.unread_count"
+                                        :labels="item.labels"
+                                        :href="chatHref(item)"
+                                        :active="item.id === selectedChat?.id" />
+                                </ContextMenuTrigger>
 
-                            <ContextMenuContent class="w-56">
-                                <ContextMenuItem @select="markChatUnread(item)">
-                                    <Mail />
-                                    Tandai belum dibaca
-                                </ContextMenuItem>
-                                <ContextMenuSeparator />
-                                <ContextMenuItem @select="openLabelDialog(item)">
-                                    <Tag />
-                                    Label
-                                </ContextMenuItem>
-                                <ContextMenuItem @select="toggleChatArchived(item)">
-                                    <ArchiveX v-if="item.is_archived" />
-                                    <Archive v-else />
-                                    {{ item.is_archived ? 'Keluarkan dari arsip' : 'Arsipkan chat' }}
-                                </ContextMenuItem>
-                            </ContextMenuContent>
-                        </ContextMenu>
+                                <ContextMenuContent class="w-56">
+                                    <ContextMenuItem @select="markChatUnread(item)">
+                                        <Mail />
+                                        Tandai belum dibaca
+                                    </ContextMenuItem>
+                                    <ContextMenuSeparator />
+                                    <ContextMenuItem @select="openLabelDialog(item)">
+                                        <Tag />
+                                        Label
+                                    </ContextMenuItem>
+                                    <ContextMenuItem @select="toggleChatArchived(item)">
+                                        <ArchiveX v-if="item.is_archived" />
+                                        <Archive v-else />
+                                        {{ item.is_archived ? 'Keluarkan dari arsip' : 'Arsipkan chat' }}
+                                    </ContextMenuItem>
+                                </ContextMenuContent>
+                            </ContextMenu>
+                        </template>
                     </div>
 
                     <Empty v-else class="border-0">

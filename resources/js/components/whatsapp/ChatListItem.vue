@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { Check } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +19,8 @@ const props = withDefaults(
         online?: boolean;
         active?: boolean;
         labels?: WhatsAppLabel[];
+        selectable?: boolean;
+        selected?: boolean;
     }>(),
     {
         href: undefined,
@@ -26,6 +29,8 @@ const props = withDefaults(
         online: false,
         active: false,
         labels: () => [],
+        selectable: false,
+        selected: false,
     },
 );
 
@@ -74,12 +79,24 @@ onBeforeUnmount(() => observer?.disconnect());
         :preserve-scroll="props.href ? true : undefined"
         :preserve-state="props.href ? true : undefined"
         :type="props.href ? undefined : 'button'"
+        :aria-pressed="props.selectable ? props.selected : undefined"
         :class="
             cn(
                 'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                 props.active && 'bg-muted',
+                props.selected && 'bg-muted',
             )
         ">
+        <span
+            v-if="props.selectable"
+            :class="
+                cn(
+                    'flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors',
+                    props.selected ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40',
+                )
+            ">
+            <Check v-if="props.selected" class="size-3.5" />
+        </span>
         <div ref="avatarHost" class="relative shrink-0">
             <Avatar class="size-10">
                 <AvatarImage v-if="avatarSrc" :src="avatarSrc" alt="" />
