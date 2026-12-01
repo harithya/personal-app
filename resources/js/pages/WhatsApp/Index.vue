@@ -1455,8 +1455,8 @@ function onPaste(event: ClipboardEvent): void {
                                         <span class="min-w-0 flex-1 truncate text-sm">{{ message.media_filename ?? 'Dokumen' }}</span>
                                         <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.media_size) }}</span>
                                     </a>
-                                    <MessageText v-else class="text-sm" :text="message.body ?? `[${message.type}]`" :outgoing="message.is_outgoing" />
-                                    <MessageText v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm" :text="message.body" :outgoing="message.is_outgoing" />
+                                    <MessageText v-else class="text-sm" :text="message.body ?? `[${message.type}]`" :outgoing="message.is_outgoing" :preview="!isMediaMessage(message)" />
+                                    <MessageText v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm" :text="message.body" :outgoing="message.is_outgoing" :preview="false" />
                                     <span
                                         :class="message.is_outgoing ? 'text-primary-foreground/70 dark:text-muted-foreground' : 'text-muted-foreground'"
                                         class="mt-1 flex items-center justify-end gap-1 text-[10px]">

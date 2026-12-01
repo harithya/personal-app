@@ -12,9 +12,11 @@ const props = withDefaults(
     defineProps<{
         text: string;
         outgoing?: boolean;
+        preview?: boolean;
     }>(),
     {
         outgoing: false,
+        preview: true,
     },
 );
 
@@ -90,6 +92,6 @@ const firstUrl = computed(() => parts.value.find((part) => part.type === 'link')
                 <template v-else>{{ part.value }}</template>
             </template>
         </p>
-        <LinkPreviewCard v-if="firstUrl" :url="firstUrl" :outgoing="props.outgoing" />
+        <LinkPreviewCard v-if="firstUrl && props.preview" :url="firstUrl" :outgoing="props.outgoing" />
     </div>
 </template>
