@@ -1,7 +1,21 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { initializeAppearance } from '@/composables/useAppearance';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+function resolveAppName(): string {
+    if (typeof document !== 'undefined') {
+        const meta = document.querySelector<HTMLMetaElement>(
+            'meta[name="app-name"]',
+        );
+
+        if (meta?.content) {
+            return meta.content;
+        }
+    }
+
+    return import.meta.env.VITE_APP_NAME || 'Laravel';
+}
+
+const appName = resolveAppName();
 
 initializeAppearance();
 
