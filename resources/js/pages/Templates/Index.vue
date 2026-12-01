@@ -27,7 +27,7 @@ const columns: DataTableColumn[] = [
     { key: 'name', label: 'Nama', class: 'font-medium' },
     { key: 'shortcut', label: 'Shortcut' },
     { key: 'body', label: 'Isi pesan', class: 'hidden max-w-md md:table-cell' },
-    { key: 'is_active', label: 'Status', class: 'w-32' },
+    { key: 'is_active', label: 'Status', class: 'w-20' },
 ];
 
 const dialogOpen = ref(false);
@@ -203,14 +203,11 @@ async function confirmBulkDelete(): Promise<void> {
                 </template>
 
                 <template #cell-is_active="{ row }">
-                    <div class="flex items-center gap-2">
-                        <Switch
-                            :model-value="row.is_active"
-                            :disabled="togglingId === row.id"
-                            :aria-label="row.is_active ? 'Nonaktifkan template' : 'Aktifkan template'"
-                            @update:model-value="toggleActive(row)" />
-                        <span class="text-xs text-muted-foreground">{{ row.is_active ? 'Aktif' : 'Nonaktif' }}</span>
-                    </div>
+                    <Switch
+                        :model-value="row.is_active"
+                        :disabled="togglingId === row.id"
+                        :aria-label="row.is_active ? 'Nonaktifkan template' : 'Aktifkan template'"
+                        @update:model-value="toggleActive(row)" />
                 </template>
 
                 <template #actions="{ row }">
