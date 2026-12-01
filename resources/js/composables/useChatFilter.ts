@@ -13,11 +13,16 @@ export function useChatFilter(chats: Ref<WhatsAppChat[]>) {
     const filter = ref<ChatFilter>('all');
     const search = ref('');
     const label = ref<number | null>(null);
+    const archived = ref(false);
 
     const filtered = computed(() => {
         const query = search.value.trim().toLowerCase();
 
         return chats.value.filter((chat) => {
+            if (archived.value !== Boolean(chat.is_archived)) {
+                return false;
+            }
+
             if (query !== '') {
                 const haystack =
                     `${chat.name} ${chat.last_message_preview ?? ''}`.toLowerCase();
@@ -50,5 +55,9 @@ export function useChatFilter(chats: Ref<WhatsAppChat[]>) {
         filter.value = String(value) as ChatFilter;
     }
 
-    return { filter, search, label, filtered, setFilter };
+    function setArchived(value: boolean): void {
+        archived.value = value;
+    }
+
+    return { filter, search, label, archived, filtered, setFilter, setArchived };
 }

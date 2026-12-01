@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { Info, Loader2, Mail, MessageSquareOff, MessageSquarePlus, Plus, Send, X, Tag } from '@lucide/vue';
+import { Archive, ArchiveX, ArrowLeft, Check, CheckCheck, Info, ListChecks, Loader2, Mail, MessageSquareOff, MessageSquarePlus, Plus, Send, Star, X, Tag } from '@lucide/vue';
 import { PhDotsThreeVertical, PhFileText, PhLinkBreak, PhLinkSimple, PhMagnifyingGlass, PhPaperclip, PhPencilSimple, PhTrash } from '@phosphor-icons/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '@/components/AppShell.vue';
@@ -39,7 +39,7 @@ import { reloadDevices, useDeviceActions } from '@/composables/useDeviceActions'
 import { deviceFilterOptions, useDeviceFilter } from '@/composables/useDeviceFilter';
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
-import { unread as chatUnreadRoute } from '@/routes/app/whatsapp/chat';
+import { unread as chatUnreadRoute, archive as chatArchiveRoute } from '@/routes/app/whatsapp/chat';
 import type { WhatsAppChat, WhatsAppDevice, WhatsAppLabel, WhatsAppMessage, WhatsAppMessageTemplate } from '@/types/whatsapp';
 
 const props = defineProps<{
@@ -86,7 +86,7 @@ watch([() => props.activeChat?.id, () => props.messages], ([chatId, value]) => {
     mergeMessages(value);
 });
 
-const { filter: chatFilter, search: chatSearch, label: chatLabel, filtered: filteredChats, setFilter: setChatFilter } = useChatFilter(chatList);
+const { filter: chatFilter, search: chatSearch, label: chatLabel, archived: chatArchived, filtered: filteredChats, setFilter: setChatFilter, setArchived: setChatArchived } = useChatFilter(chatList);
 
 const labelDialogOpen = ref(false);
 const labelDialogChat = ref<WhatsAppChat | null>(null);
@@ -421,6 +421,20 @@ async function markChatUnread(chat: WhatsAppChat): Promise<void> {
     }
 
     const payload = await http.post<{ chat: WhatsAppChat }>(chatUnreadRoute.url({ device: account.gowa_device_id, chat: chat.jid }));
+
+    replaceChat(payload.chat);
+}
+
+async function toggleChatArchived(chat: WhatsAppChat): Promise<void> {
+    const account = selectedAccount.value;
+
+    if (account === null) {
+        return;
+    }
+
+    const payload = await http.put<{ chat: WhatsAppChat }>(chatArchiveRoute.url({ device: account.gowa_device_id, chat: chat.jid }), {
+        archived: !chat.is_archived,
+    });
 
     replaceChat(payload.chat);
 }
@@ -834,6 +848,32 @@ function onPaste(event: ClipboardEvent): void {
                 <Plus class="size-3.5" />
                 Tambah akun
             </Button>
+            <DropdownMenu v-if="selectedAccount">
+                <DropdownMenuTrigger as-child>
+                    <Button variant="ghost" size="icon-sm" type="button" aria-label="Menu lainnya">
+                        <PhDotsThreeVertical class="size-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="w-auto whitespace-nowrap">
+                    <DropdownMenuItem @select="setChatArchived(!chatArchived)">
+                        <Archive class="size-4" />
+                        Diarsipkan
+                        <Check v-if="chatArchived" class="ml-auto size-4" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <Star class="size-4" />
+                        Pesan berbintang
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <ListChecks class="size-4" />
+                        Pilih Obrolan
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <CheckCheck class="size-4" />
+                        Tandai Semua Sudah Dibaca
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
         </template>
 
         <PairDeviceDialog v-model:open="pairingOpen" :device="pairingDevice" @created="reloadDevices" @connected="reloadDevices" />
@@ -930,16 +970,24 @@ function onPaste(event: ClipboardEvent): void {
         <div v-else class="flex h-full min-h-0">
             <aside class="flex w-full min-w-0 flex-col border-r md:w-80 md:shrink-0">
                 <div class="flex h-14 shrink-0 items-center gap-1 border-b px-2">
-                    <div class="relative min-w-0 flex-1">
-                        <PhMagnifyingGlass weight="duotone" class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                        <Input v-model="chatSearch" class="h-8 pl-8 text-xs" placeholder="Cari chat atau nama" />
-                    </div>
-                    <ChatLabelFilter v-model="chatLabel" :labels="props.labels" @manage="openLabelDialog(null)" />
+                    <template v-if="chatArchived">
+                        <Button variant="ghost" size="icon-sm" type="button" aria-label="Kembali" @click="setChatArchived(false)">
+                            <ArrowLeft class="size-4" />
+                        </Button>
+                        <span class="text-sm font-medium">Diarsipkan</span>
+                    </template>
+                    <template v-else>
+                        <div class="relative min-w-0 flex-1">
+                            <PhMagnifyingGlass weight="duotone" class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                            <Input v-model="chatSearch" class="h-8 pl-8 text-xs" placeholder="Cari chat atau nama" />
+                        </div>
+                        <ChatLabelFilter v-model="chatLabel" :labels="props.labels" @manage="openLabelDialog(null)" />
+                    </template>
                 </div>
 
                 <div v-if="!gatewayAvailable" class="border-b bg-muted/50 px-3 py-2 text-[11px] text-muted-foreground">Gateway tidak tersedia. Menampilkan data tersimpan.</div>
 
-                <Tabs :model-value="chatFilter" class="flex-col" @update:model-value="setChatFilter">
+                <Tabs v-if="!chatArchived" :model-value="chatFilter" class="flex-col" @update:model-value="setChatFilter">
                     <div class="px-2 pt-2">
                         <TabsList class="grid w-full grid-cols-3">
                             <TabsTrigger v-for="option in chatFilterOptions" :key="option.value" :value="option.value" class="text-xs">
@@ -975,6 +1023,11 @@ function onPaste(event: ClipboardEvent): void {
                                     <Tag />
                                     Label
                                 </ContextMenuItem>
+                                <ContextMenuItem @select="toggleChatArchived(item)">
+                                    <ArchiveX v-if="item.is_archived" />
+                                    <Archive v-else />
+                                    {{ item.is_archived ? 'Keluarkan dari arsip' : 'Arsipkan chat' }}
+                                </ContextMenuItem>
                             </ContextMenuContent>
                         </ContextMenu>
                     </div>
@@ -984,8 +1037,8 @@ function onPaste(event: ClipboardEvent): void {
                             <EmptyMedia variant="icon">
                                 <MessageSquareOff />
                             </EmptyMedia>
-                            <EmptyTitle>Belum ada chat</EmptyTitle>
-                            <EmptyDescription>Chat muncul setelah perangkat tersinkron dengan WhatsApp.</EmptyDescription>
+                            <EmptyTitle>{{ chatArchived ? 'Tidak ada obrolan diarsipkan' : 'Belum ada chat' }}</EmptyTitle>
+                            <EmptyDescription>{{ chatArchived ? 'Obrolan yang kamu arsipkan akan muncul di sini.' : 'Chat muncul setelah perangkat tersinkron dengan WhatsApp.' }}</EmptyDescription>
                         </EmptyHeader>
                     </Empty>
                 </ScrollArea>

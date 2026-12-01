@@ -7,6 +7,7 @@ use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\WhatsApp\ChatArchiveController;
 use App\Http\Controllers\WhatsApp\ChatAvatarController;
 use App\Http\Controllers\WhatsApp\ChatInfoController;
 use App\Http\Controllers\WhatsApp\ChatLabelController;
@@ -85,6 +86,8 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/app/whatsapp/labels/{label}', [LabelController::class, 'destroy'])->name('app.whatsapp.labels.destroy');
 
     Route::post('/app/whatsapp/{device}/{chat}/unread', ChatUnreadController::class)->name('app.whatsapp.chat.unread');
+
+    Route::put('/app/whatsapp/{device}/{chat}/archive', ChatArchiveController::class)->name('app.whatsapp.chat.archive');
 
     Route::put('/app/whatsapp/{device}/{chat}/labels', [ChatLabelController::class, 'update'])->name('app.whatsapp.chat.labels');
 

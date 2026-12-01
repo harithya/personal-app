@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property-read int $unread_count
  * @property-read string|null $last_message_preview
  * @property-read Carbon|null $last_message_at
+ * @property-read Carbon|null $archived_at
  * @property-read Collection<int, WhatsAppLabel> $labels
  */
 class ChatResource extends JsonResource
@@ -35,6 +36,8 @@ class ChatResource extends JsonResource
             'unread_count' => (int) $this->unread_count,
             'last_message_preview' => $this->last_message_preview,
             'last_message_at' => $this->last_message_at?->toIso8601String(),
+            'is_archived' => $this->archived_at !== null,
+            'archived_at' => $this->archived_at?->toIso8601String(),
             'labels' => LabelResource::collection($this->labels)->resolve(),
         ];
     }

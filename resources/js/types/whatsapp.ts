@@ -77,6 +77,8 @@ export type WhatsAppChat = {
     unread_count: number;
     last_message_preview: string | null;
     last_message_at: string | null;
+    is_archived: boolean;
+    archived_at: string | null;
     labels: WhatsAppLabel[];
 };
 

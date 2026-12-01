@@ -201,6 +201,11 @@ class ChatRepository
         $chat->forceFill(['messages_synced_at' => now()])->save();
     }
 
+    public function setArchived(WhatsAppChat $chat, bool $archived): void
+    {
+        $chat->forceFill(['archived_at' => $archived ? now() : null])->save();
+    }
+
     /**
      * Put the badge back without losing the read state of older messages: the
      * newest incoming message stays unread, and later arrivals keep counting.
