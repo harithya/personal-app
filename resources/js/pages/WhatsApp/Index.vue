@@ -1126,7 +1126,7 @@ function onPaste(event: ClipboardEvent): void {
                                         <PhDotsThreeVertical weight="duotone" />
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" class="w-48">
+                                <DropdownMenuContent align="end" class="w-auto whitespace-nowrap">
                                     <DropdownMenuItem v-if="item.status === 'connected'" :disabled="processingId === item.gowa_device_id" @select="disconnect(item)">
                                         <Loader2 v-if="processingId === item.gowa_device_id" class="animate-spin" />
                                         <PhLinkBreak v-else weight="duotone" />
@@ -1450,7 +1450,7 @@ function onPaste(event: ClipboardEvent): void {
                                             <ChevronDown class="size-3.5" />
                                         </button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent :align="message.is_outgoing ? 'end' : 'start'" class="w-44">
+                                    <DropdownMenuContent :align="message.is_outgoing ? 'end' : 'start'" class="w-auto whitespace-nowrap">
                                         <DropdownMenuItem :disabled="message.gowa_message_id === null" @select="startReply(message)">
                                             <Reply />
                                             Balas
