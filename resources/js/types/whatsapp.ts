@@ -123,6 +123,8 @@ export type WhatsAppStarredMessage = {
     type: string;
     body: string | null;
     media_filename: string | null;
+    media_size: number | null;
+    status: WhatsAppMessageStatus;
     is_outgoing: boolean;
     sent_at: string;
 };
