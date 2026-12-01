@@ -175,6 +175,22 @@ class ChatService
     }
 
     /**
+     * @return Collection<int, WhatsAppChat>
+     */
+    public function markAllRead(User $user, string $gowaDeviceId): Collection
+    {
+        $device = $this->devices->findForUser($user, $gowaDeviceId);
+
+        if ($device === null) {
+            throw (new ModelNotFoundException)->setModel(WhatsAppDevice::class, [$gowaDeviceId]);
+        }
+
+        $this->repository->markAllRead($device);
+
+        return $this->repository->forDevice($device);
+    }
+
+    /**
      * Pull messages only for chats whose last message advanced, so unread
      * badges stay accurate without polling every conversation.
      *

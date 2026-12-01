@@ -206,6 +206,15 @@ class ChatRepository
         $chat->forceFill(['archived_at' => $archived ? now() : null])->save();
     }
 
+    public function markAllRead(WhatsAppDevice $device): void
+    {
+        WhatsAppChat::query()
+            ->where('whatsapp_device_id', $device->id)
+            ->where('unread_count', '>', 0)
+            ->get()
+            ->each(fn (WhatsAppChat $chat) => $this->markRead($chat));
+    }
+
     /**
      * Put the badge back without losing the read state of older messages: the
      * newest incoming message stays unread, and later arrivals keep counting.

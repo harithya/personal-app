@@ -11,6 +11,7 @@ use App\Http\Controllers\WhatsApp\ChatArchiveController;
 use App\Http\Controllers\WhatsApp\ChatAvatarController;
 use App\Http\Controllers\WhatsApp\ChatInfoController;
 use App\Http\Controllers\WhatsApp\ChatLabelController;
+use App\Http\Controllers\WhatsApp\ChatReadAllController;
 use App\Http\Controllers\WhatsApp\ChatUnreadController;
 use App\Http\Controllers\WhatsApp\DeviceController;
 use App\Http\Controllers\WhatsApp\LabelController;
@@ -88,6 +89,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/app/whatsapp/{device}/{chat}/unread', ChatUnreadController::class)->name('app.whatsapp.chat.unread');
 
     Route::put('/app/whatsapp/{device}/{chat}/archive', ChatArchiveController::class)->name('app.whatsapp.chat.archive');
+
+    Route::post('/app/whatsapp/{device}/read-all', ChatReadAllController::class)->name('app.whatsapp.device.read-all');
 
     Route::put('/app/whatsapp/{device}/{chat}/labels', [ChatLabelController::class, 'update'])->name('app.whatsapp.chat.labels');
 

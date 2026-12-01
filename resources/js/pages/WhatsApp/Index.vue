@@ -29,7 +29,7 @@ import PairDeviceDialog from '@/components/whatsapp/PairDeviceDialog.vue';
 import { useChatAvatar } from '@/composables/useChatAvatar';
 import { useChatInfo } from '@/composables/useChatInfo';
 import { sync as chatSyncRoute } from '@/routes/app/whatsapp';
-import { sync as deviceSyncRoute } from '@/routes/app/whatsapp/device';
+import { sync as deviceSyncRoute, readAll as deviceReadAllRoute } from '@/routes/app/whatsapp/device';
 import { media as messageMedia } from '@/routes/app/whatsapp/messages';
 import { chatFilterOptions, useChatFilter } from '@/composables/useChatFilter';
 import { useChatMessages } from '@/composables/useChatMessages';
@@ -437,6 +437,20 @@ async function toggleChatArchived(chat: WhatsAppChat): Promise<void> {
     });
 
     replaceChat(payload.chat);
+}
+
+async function markAllChatsRead(): Promise<void> {
+    const account = selectedAccount.value;
+
+    if (account === null) {
+        return;
+    }
+
+    const payload = await http.post<{ chats: WhatsAppChat[] }>(deviceReadAllRoute.url({ device: account.gowa_device_id }));
+
+    chatList.value = chatList.value.map((chat) => ({ ...chat, unread_count: 0 }));
+
+    mergeChatList(payload.chats.map((chat) => ({ ...chat, unread_count: 0 })));
 }
 
 function openLabelDialog(chat: WhatsAppChat | null): void {
@@ -868,7 +882,7 @@ function onPaste(event: ClipboardEvent): void {
                         <ListChecks class="size-4" />
                         Pilih Obrolan
                     </DropdownMenuItem>
-                    <DropdownMenuItem>
+                    <DropdownMenuItem @select="markAllChatsRead">
                         <CheckCheck class="size-4" />
                         Tandai Semua Sudah Dibaca
                     </DropdownMenuItem>
