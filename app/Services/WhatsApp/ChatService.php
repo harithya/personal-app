@@ -174,6 +174,13 @@ class ChatService
         return $chat->refresh();
     }
 
+    public function setPinned(WhatsAppChat $chat, bool $pinned): WhatsAppChat
+    {
+        $this->repository->setPinned($chat, $pinned);
+
+        return $chat->refresh();
+    }
+
     /**
      * @return Collection<int, WhatsAppChat>
      */

@@ -18,7 +18,7 @@ export function useChatFilter(chats: Ref<WhatsAppChat[]>) {
     const filtered = computed(() => {
         const query = search.value.trim().toLowerCase();
 
-        return chats.value.filter((chat) => {
+        const matches = chats.value.filter((chat) => {
             if (archived.value !== Boolean(chat.is_archived)) {
                 return false;
             }
@@ -49,6 +49,18 @@ export function useChatFilter(chats: Ref<WhatsAppChat[]>) {
 
             return true;
         });
+
+        return matches.sort((a, b) => {
+            if (a.is_pinned !== b.is_pinned) {
+                return a.is_pinned ? -1 : 1;
+            }
+
+            if (a.is_pinned && b.is_pinned) {
+                return (b.pinned_at ?? '').localeCompare(a.pinned_at ?? '');
+            }
+
+            return 0;
+        });
     });
 
     function setFilter(value: unknown): void {
@@ -59,5 +71,13 @@ export function useChatFilter(chats: Ref<WhatsAppChat[]>) {
         archived.value = value;
     }
 
-    return { filter, search, label, archived, filtered, setFilter, setArchived };
+    return {
+        filter,
+        search,
+        label,
+        archived,
+        filtered,
+        setFilter,
+        setArchived,
+    };
 }

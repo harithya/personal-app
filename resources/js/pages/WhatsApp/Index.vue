@@ -13,6 +13,8 @@ import {
     Mail,
     MessageSquareOff,
     MessageSquarePlus,
+    Pin,
+    PinOff,
     Plus,
     Reply,
     Send,
@@ -61,7 +63,7 @@ import { reloadDevices, useDeviceActions } from '@/composables/useDeviceActions'
 import { deviceFilterOptions, useDeviceFilter } from '@/composables/useDeviceFilter';
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
-import { unread as chatUnreadRoute, archive as chatArchiveRoute } from '@/routes/app/whatsapp/chat';
+import { unread as chatUnreadRoute, archive as chatArchiveRoute, pin as chatPinRoute } from '@/routes/app/whatsapp/chat';
 import { bulk as chatBulkRoute } from '@/routes/app/whatsapp/chats';
 import type { WhatsAppChat, WhatsAppDevice, WhatsAppLabel, WhatsAppMessage, WhatsAppMessageTemplate } from '@/types/whatsapp';
 
@@ -558,6 +560,26 @@ async function toggleChatArchived(chat: WhatsAppChat): Promise<void> {
         }),
         {
             archived: !chat.is_archived,
+        },
+    );
+
+    replaceChat(payload.chat);
+}
+
+async function toggleChatPinned(chat: WhatsAppChat): Promise<void> {
+    const account = selectedAccount.value;
+
+    if (account === null) {
+        return;
+    }
+
+    const payload = await http.put<{ chat: WhatsAppChat }>(
+        chatPinRoute.url({
+            device: account.gowa_device_id,
+            chat: chat.jid,
+        }),
+        {
+            pinned: !chat.is_pinned,
         },
     );
 
@@ -1261,6 +1283,7 @@ function onPaste(event: ClipboardEvent): void {
                                 :avatar="chatAvatarUrl(item)"
                                 :unread="item.unread_count"
                                 :labels="item.labels"
+                                :pinned="item.is_pinned"
                                 :active="item.id === selectedChat?.id"
                                 selectable
                                 :selected="isChatSelected(item)"
@@ -1275,11 +1298,18 @@ function onPaste(event: ClipboardEvent): void {
                                         :avatar="chatAvatarUrl(item)"
                                         :unread="item.unread_count"
                                         :labels="item.labels"
+                                        :pinned="item.is_pinned"
                                         :href="chatHref(item)"
                                         :active="item.id === selectedChat?.id" />
                                 </ContextMenuTrigger>
 
                                 <ContextMenuContent class="w-56">
+                                    <ContextMenuItem @select="toggleChatPinned(item)">
+                                        <PinOff v-if="item.is_pinned" />
+                                        <Pin v-else />
+                                        {{ item.is_pinned ? 'Lepas pin' : 'Pin chat' }}
+                                    </ContextMenuItem>
+                                    <ContextMenuSeparator />
                                     <ContextMenuItem @select="markChatUnread(item)">
                                         <Mail />
                                         Tandai belum dibaca

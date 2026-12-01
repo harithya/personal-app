@@ -79,6 +79,8 @@ export type WhatsAppChat = {
     last_message_at: string | null;
     is_archived: boolean;
     archived_at: string | null;
+    is_pinned: boolean;
+    pinned_at: string | null;
     labels: WhatsAppLabel[];
 };
 

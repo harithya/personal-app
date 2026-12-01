@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Check } from '@lucide/vue';
+import { Check, Pin } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +18,7 @@ const props = withDefaults(
         unread?: number;
         online?: boolean;
         active?: boolean;
+        pinned?: boolean;
         labels?: WhatsAppLabel[];
         selectable?: boolean;
         selected?: boolean;
@@ -28,6 +29,7 @@ const props = withDefaults(
         unread: 0,
         online: false,
         active: false,
+        pinned: false,
         labels: () => [],
         selectable: false,
         selected: false,
@@ -107,7 +109,10 @@ onBeforeUnmount(() => observer?.disconnect());
         <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
                 <span :class="props.unread ? 'font-semibold' : 'font-medium'" class="truncate text-sm">{{ props.name }}</span>
-                <span class="shrink-0 text-[10px] text-muted-foreground">{{ props.time }}</span>
+                <span class="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                    <Pin v-if="props.pinned" class="size-3" aria-label="Disematkan" />
+                    {{ props.time }}
+                </span>
             </div>
             <div class="mt-0.5 flex items-center justify-between gap-2">
                 <span :class="props.unread ? 'text-foreground' : 'text-muted-foreground'" class="truncate text-xs">{{ props.preview }}</span>

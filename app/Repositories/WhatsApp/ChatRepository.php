@@ -29,6 +29,8 @@ class ChatRepository
         return WhatsAppChat::query()
             ->where('whatsapp_device_id', $device->id)
             ->with(['device', 'labels'])
+            ->orderByRaw('pinned_at is null')
+            ->orderByDesc('pinned_at')
             ->orderByRaw('last_message_at is null')
             ->orderByDesc('last_message_at')
             ->orderBy('name')
@@ -204,6 +206,11 @@ class ChatRepository
     public function setArchived(WhatsAppChat $chat, bool $archived): void
     {
         $chat->forceFill(['archived_at' => $archived ? now() : null])->save();
+    }
+
+    public function setPinned(WhatsAppChat $chat, bool $pinned): void
+    {
+        $chat->forceFill(['pinned_at' => $pinned ? now() : null])->save();
     }
 
     public function markAllRead(WhatsAppDevice $device): void

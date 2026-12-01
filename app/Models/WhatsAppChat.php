@@ -26,11 +26,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_message_at
  * @property Carbon|null $messages_synced_at
  * @property Carbon|null $archived_at
+ * @property Carbon|null $pinned_at
  * @property-read Collection<int, WhatsAppLabel> $labels
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['whatsapp_device_id', 'jid', 'name', 'is_group', 'unread_count', 'last_read_message_id', 'participants', 'participants_synced_at', 'last_message_preview', 'last_message_at', 'messages_synced_at', 'archived_at'])]
+#[Fillable(['whatsapp_device_id', 'jid', 'name', 'is_group', 'unread_count', 'last_read_message_id', 'participants', 'participants_synced_at', 'last_message_preview', 'last_message_at', 'messages_synced_at', 'archived_at', 'pinned_at'])]
 class WhatsAppChat extends Model
 {
     /** @use HasFactory<WhatsAppChatFactory> */
@@ -54,6 +55,7 @@ class WhatsAppChat extends Model
             'last_message_at' => 'datetime',
             'messages_synced_at' => 'datetime',
             'archived_at' => 'datetime',
+            'pinned_at' => 'datetime',
         ];
     }
 
