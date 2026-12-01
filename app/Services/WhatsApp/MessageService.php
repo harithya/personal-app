@@ -284,6 +284,35 @@ class MessageService
     }
 
     /**
+     * Remove the star from every stored starred message of a device. The
+     * gateway is updated best effort so an offline device still clears locally.
+     */
+    public function clearStarredForDevice(WhatsAppDevice $device): int
+    {
+        $messages = $this->messages->starredForDevice($device, null);
+        $connected = $device->isConnected();
+
+        foreach ($messages as $message) {
+            $chat = $message->chat;
+
+            if ($connected && $chat !== null && $message->gowa_message_id !== null) {
+                try {
+                    $this->client->setMessageStarred($device->gowa_device_id, $chat->jid, $message->gowa_message_id, false);
+                } catch (GowaException) {
+                    // Keep clearing local state even when the gateway rejects the call.
+                }
+            }
+
+            $this->messages->update($message, [
+                'is_starred' => false,
+                'starred_at' => null,
+            ]);
+        }
+
+        return $messages->count();
+    }
+
+    /**
      * Media and documents that were shared in a conversation, newest first.
      *
      * @return array{media: Collection<int, WhatsAppMessage>, documents: Collection<int, WhatsAppMessage>}

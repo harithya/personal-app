@@ -107,6 +107,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/app/whatsapp/{device}/starred', StarredMessageController::class)->name('app.whatsapp.device.starred');
 
+    Route::delete('/app/whatsapp/{device}/starred', [StarredMessageController::class, 'destroy'])->name('app.whatsapp.device.starred.clear');
+
     Route::get('/app/whatsapp/{device}/{chat}/sync', [WhatsAppController::class, 'sync'])->name('app.whatsapp.sync');
 
     Route::put('/app/whatsapp/{device}/{chat}/{message}/star', MessageStarController::class)

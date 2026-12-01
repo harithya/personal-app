@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ArrowLeft, BookmarkX, ChevronRight, FileText, Loader2, Star } from '@lucide/vue';
+import { ArrowLeft, BookmarkX, ChevronRight, FileText, Loader2, Star, StarOff } from '@lucide/vue';
 import { PhDotsThreeVertical, PhMagnifyingGlass } from '@phosphor-icons/vue';
 import { computed, ref, watch } from 'vue';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -14,6 +15,7 @@ import MessageStatus from '@/components/whatsapp/MessageStatus.vue';
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
 import { starred as starredMessagesRoute } from '@/routes/app/whatsapp/device';
+import { clear as clearStarredRoute } from '@/routes/app/whatsapp/device/starred';
 import type { WhatsAppStarredMessage } from '@/types/whatsapp';
 
 const props = defineProps<{
@@ -30,12 +32,17 @@ const messages = ref<WhatsAppStarredMessage[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const search = ref('');
+const clearDialogOpen = ref(false);
+const clearing = ref(false);
+const clearError = ref<string | null>(null);
 
 watch(
     () => props.open,
     (open) => {
         if (open) {
             search.value = '';
+            clearDialogOpen.value = false;
+            clearError.value = null;
             void load();
         }
     },
@@ -70,6 +77,25 @@ async function load(): Promise<void> {
         error.value = 'Gagal memuat pesan berbintang.';
     } finally {
         loading.value = false;
+    }
+}
+
+async function clearAll(): Promise<void> {
+    if (props.device === null || clearing.value) {
+        return;
+    }
+
+    clearing.value = true;
+    clearError.value = null;
+
+    try {
+        await http.delete(clearStarredRoute.url({ device: props.device }));
+        messages.value = [];
+        clearDialogOpen.value = false;
+    } catch {
+        clearError.value = 'Gagal menghapus semua bintang.';
+    } finally {
+        clearing.value = false;
     }
 }
 
@@ -121,6 +147,11 @@ function preview(message: WhatsAppStarredMessage): string {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" class="w-auto whitespace-nowrap">
                         <DropdownMenuItem :disabled="loading || props.device === null" @select="load">Muat ulang</DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" class="gap-2" :disabled="loading || clearing || props.device === null || messages.length === 0" @select="clearDialogOpen = true">
+                            <Loader2 v-if="clearing" class="animate-spin" />
+                            <StarOff v-else />
+                            Hapus semua bintang
+                        </DropdownMenuItem>
                         <DropdownMenuItem @select="emit('update:open', false)">Tutup</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -197,4 +228,21 @@ function preview(message: WhatsAppStarredMessage): string {
             </div>
         </SheetContent>
     </Sheet>
+
+    <AlertDialog :open="clearDialogOpen" @update:open="clearDialogOpen = $event">
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Hapus semua bintang?</AlertDialogTitle>
+                <AlertDialogDescription>Semua pesan berbintang di perangkat ini akan kehilangan bintangnya.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <p v-if="clearError" class="text-sm text-destructive">{{ clearError }}</p>
+            <AlertDialogFooter>
+                <AlertDialogCancel :disabled="clearing">Batal</AlertDialogCancel>
+                <Button variant="destructive" type="button" class="gap-2" :disabled="clearing" @click="clearAll">
+                    <Loader2 v-if="clearing" class="animate-spin" />
+                    Hapus semua
+                </Button>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
 </template>

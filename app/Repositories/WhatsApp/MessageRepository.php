@@ -81,16 +81,20 @@ class MessageRepository
     /**
      * @return Collection<int, WhatsAppMessage>
      */
-    public function starredForDevice(WhatsAppDevice $device, int $limit = 100): Collection
+    public function starredForDevice(WhatsAppDevice $device, ?int $limit = 100): Collection
     {
-        return WhatsAppMessage::query()
+        $query = WhatsAppMessage::query()
             ->where('is_starred', true)
             ->whereHas('chat', fn ($query) => $query->where('whatsapp_device_id', $device->id))
             ->with('chat')
             ->orderByDesc('starred_at')
-            ->orderByDesc('sent_at')
-            ->limit($limit)
-            ->get();
+            ->orderByDesc('sent_at');
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
     }
 
     /**

@@ -30,4 +30,17 @@ class StarredMessageController extends Controller
             'messages' => StarredMessageResource::collection($this->messages->starredForDevice($deviceModel))->resolve(),
         ]);
     }
+
+    public function destroy(Request $request, string $device): JsonResponse
+    {
+        $deviceModel = $this->devices->findForUser($request->user(), $device);
+
+        if ($deviceModel === null) {
+            throw (new ModelNotFoundException)->setModel(WhatsAppDevice::class, [$device]);
+        }
+
+        return response()->json([
+            'removed' => $this->messages->clearStarredForDevice($deviceModel),
+        ]);
+    }
 }
