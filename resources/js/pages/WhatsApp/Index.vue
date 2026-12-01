@@ -51,7 +51,7 @@ import DeviceEditDialog from '@/components/whatsapp/DeviceEditDialog.vue';
 import MessageStatus from '@/components/whatsapp/MessageStatus.vue';
 import MessageText from '@/components/whatsapp/MessageText.vue';
 import PairDeviceDialog from '@/components/whatsapp/PairDeviceDialog.vue';
-import StarredMessagesDialog from '@/components/whatsapp/StarredMessagesDialog.vue';
+import StarredMessagesDrawer from '@/components/whatsapp/StarredMessagesDrawer.vue';
 import { useChatAvatar } from '@/composables/useChatAvatar';
 import { useChatInfo } from '@/composables/useChatInfo';
 import { sync as chatSyncRoute } from '@/routes/app/whatsapp';
@@ -1702,7 +1702,7 @@ function onPaste(event: ClipboardEvent): void {
 
         <BulkChatLabelDialog v-model:open="bulkLabelOpen" :labels="props.labels" :count="selectedChatJids.length" :processing="bulkProcessing" @apply="runBulkLabelAction" />
 
-        <StarredMessagesDialog v-model:open="starredOpen" :device="selectedAccount?.gowa_device_id ?? null" />
+        <StarredMessagesDrawer v-model:open="starredOpen" :device="selectedAccount?.gowa_device_id ?? null" />
 
         <ChatInfoPanel
             v-model:open="chatInfoOpen"

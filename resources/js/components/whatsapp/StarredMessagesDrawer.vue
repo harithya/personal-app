@@ -2,9 +2,9 @@
 import { router } from '@inertiajs/vue3';
 import { BookmarkX, Loader2 } from '@lucide/vue';
 import { ref, watch } from 'vue';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
 import { starred as starredMessagesRoute } from '@/routes/app/whatsapp/device';
@@ -80,21 +80,21 @@ function sender(message: WhatsAppStarredMessage): string {
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="emit('update:open', $event)">
-        <DialogContent class="sm:max-w-lg">
-            <DialogHeader>
-                <DialogTitle>Pesan berbintang</DialogTitle>
-                <DialogDescription>Pesan yang kamu bintangi di perangkat ini.</DialogDescription>
-            </DialogHeader>
+    <Sheet :open="open" @update:open="emit('update:open', $event)">
+        <SheetContent side="left" class="w-full gap-0 p-0 sm:max-w-sm">
+            <SheetHeader class="border-b px-4 py-3 pr-12">
+                <SheetTitle>Pesan berbintang</SheetTitle>
+                <SheetDescription>Pesan yang kamu bintangi di perangkat ini.</SheetDescription>
+            </SheetHeader>
 
-            <div v-if="loading" class="flex items-center justify-center py-12 text-muted-foreground">
+            <div v-if="loading" class="flex flex-1 items-center justify-center text-muted-foreground">
                 <Loader2 class="size-5 animate-spin" />
             </div>
 
-            <p v-else-if="error" class="py-10 text-center text-xs text-destructive">{{ error }}</p>
+            <p v-else-if="error" class="flex flex-1 items-center justify-center p-6 text-center text-xs text-destructive">{{ error }}</p>
 
-            <ScrollArea v-else-if="messages.length" class="max-h-[60vh]">
-                <div class="flex flex-col gap-1.5">
+            <ScrollArea v-else-if="messages.length" class="min-h-0 flex-1">
+                <div class="flex flex-col gap-1.5 p-3">
                     <button
                         v-for="message in messages"
                         :key="message.id"
@@ -111,15 +111,17 @@ function sender(message: WhatsAppStarredMessage): string {
                 </div>
             </ScrollArea>
 
-            <Empty v-else class="border-0">
-                <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                        <BookmarkX />
-                    </EmptyMedia>
-                    <EmptyTitle>Belum ada pesan berbintang</EmptyTitle>
-                    <EmptyDescription>Pesan yang kamu bintangi akan muncul di sini.</EmptyDescription>
-                </EmptyHeader>
-            </Empty>
-        </DialogContent>
-    </Dialog>
+            <div v-else class="flex flex-1 items-center justify-center p-4">
+                <Empty class="border-0">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <BookmarkX />
+                        </EmptyMedia>
+                        <EmptyTitle>Belum ada pesan berbintang</EmptyTitle>
+                        <EmptyDescription>Pesan yang kamu bintangi akan muncul di sini.</EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+            </div>
+        </SheetContent>
+    </Sheet>
 </template>
