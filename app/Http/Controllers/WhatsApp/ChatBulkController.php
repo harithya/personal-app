@@ -25,7 +25,7 @@ class ChatBulkController extends Controller
             'action' => ['required', 'in:archive,unarchive,read,unread,label'],
             'chats' => ['required', 'array', 'min:1'],
             'chats.*' => ['string', 'max:255'],
-            'labels' => ['exclude_unless:action,label', 'required', 'array', 'min:1'],
+            'labels' => ['exclude_unless:action,label', 'present', 'array'],
             'labels.*' => [
                 'integer',
                 Rule::exists('whatsapp_labels', 'id')->where('user_id', $request->user()->id),
@@ -61,12 +61,17 @@ class ChatBulkController extends Controller
     }
 
     /**
-     * Add labels while keeping the labels a chat already has.
+     * Add labels while keeping the labels a chat already has. An empty list
+     * removes every label from the chat.
      *
      * @param  array<int, int>  $labelIds
      */
     private function setLabels(User $user, WhatsAppChat $chat, array $labelIds): WhatsAppChat
     {
+        if ($labelIds === []) {
+            return $this->labels->syncForChat($user, $chat, []);
+        }
+
         $existing = $chat->labels()
             ->pluck('whatsapp_labels.id')
             ->map(fn (mixed $id): int => (int) $id)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Loader2 } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -19,6 +19,8 @@ const emit = defineEmits<{
 }>();
 
 const selected = ref<Set<number>>(new Set());
+
+const isClearing = computed(() => selected.value.size === 0);
 
 watch(
     () => props.open,
@@ -46,7 +48,7 @@ function toggle(labelId: number): void {
 }
 
 function apply(): void {
-    if (selected.value.size === 0 || props.processing) {
+    if (props.processing) {
         return;
     }
 
@@ -59,7 +61,10 @@ function apply(): void {
         <DialogContent class="gap-0 overflow-hidden p-0 sm:max-w-sm">
             <DialogHeader class="border-b px-5 py-4">
                 <DialogTitle>Label obrolan</DialogTitle>
-                <DialogDescription> {{ props.count }} obrolan dipilih. Label akan ditambahkan tanpa menghapus label yang sudah ada. </DialogDescription>
+                <DialogDescription>
+                    <template v-if="isClearing"> {{ props.count }} obrolan dipilih. Tidak ada label dipilih, jadi semua label akan dihapus dari obrolan tersebut. </template>
+                    <template v-else> {{ props.count }} obrolan dipilih. Label akan ditambahkan tanpa menghapus label yang sudah ada. </template>
+                </DialogDescription>
             </DialogHeader>
 
             <div class="no-scrollbar max-h-80 overflow-y-auto py-1">
@@ -83,7 +88,11 @@ function apply(): void {
 
             <DialogFooter class="border-t px-4 py-3">
                 <Button variant="outline" size="sm" type="button" :disabled="props.processing" @click="emit('update:open', false)">Batal</Button>
-                <Button size="sm" type="button" :disabled="selected.size === 0 || props.processing" @click="apply">
+                <Button v-if="isClearing" variant="destructive" size="sm" type="button" :disabled="props.processing" @click="apply">
+                    <Loader2 v-if="props.processing" class="animate-spin" />
+                    Hapus semua label
+                </Button>
+                <Button v-else size="sm" type="button" :disabled="props.processing" @click="apply">
                     <Loader2 v-if="props.processing" class="animate-spin" />
                     Terapkan
                 </Button>

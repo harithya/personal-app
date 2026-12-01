@@ -102,15 +102,22 @@ test('rejects labels that belong to another user', function () {
     expect($chat->refresh()->labels)->toHaveCount(0);
 });
 
-test('requires at least one label for the label action', function () {
+test('removes every label when no labels are given', function () {
     $device = WhatsAppDevice::factory()->create();
     $chat = WhatsAppChat::factory()->for($device, 'device')->create();
+    $existing = WhatsAppLabel::factory()->create();
+
+    $chat->labels()->attach($existing);
 
     $this->postJson(route('app.whatsapp.chats.bulk', ['device' => $device->gowa_device_id]), [
         'action' => 'label',
         'labels' => [],
         'chats' => [$chat->jid],
-    ])->assertUnprocessable()->assertJsonValidationErrors('labels');
+    ])
+        ->assertOk()
+        ->assertJsonPath('chats.0.labels', []);
+
+    expect($chat->refresh()->labels)->toHaveCount(0);
 });
 
 test('rejects an unknown bulk action', function () {
