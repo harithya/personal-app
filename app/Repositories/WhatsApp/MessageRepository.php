@@ -70,6 +70,29 @@ class MessageRepository
             ->first();
     }
 
+    public function findByGowaId(WhatsAppChat $chat, string $gowaMessageId): ?WhatsAppMessage
+    {
+        return WhatsAppMessage::query()
+            ->where('whatsapp_chat_id', $chat->id)
+            ->where('gowa_message_id', $gowaMessageId)
+            ->first();
+    }
+
+    /**
+     * @return Collection<int, WhatsAppMessage>
+     */
+    public function starredForDevice(WhatsAppDevice $device, int $limit = 100): Collection
+    {
+        return WhatsAppMessage::query()
+            ->where('is_starred', true)
+            ->whereHas('chat', fn ($query) => $query->where('whatsapp_device_id', $device->id))
+            ->with('chat')
+            ->orderByDesc('starred_at')
+            ->orderByDesc('sent_at')
+            ->limit($limit)
+            ->get();
+    }
+
     /**
      * @param  array<int, array<string, mixed>>  $rows
      */

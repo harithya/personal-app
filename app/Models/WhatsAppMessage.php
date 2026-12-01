@@ -27,11 +27,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $media_filename
  * @property int|null $media_size
  * @property WhatsAppMessageStatus $status
+ * @property bool $is_starred
+ * @property Carbon|null $starred_at
  * @property Carbon $sent_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['whatsapp_chat_id', 'gowa_message_id', 'direction', 'sender_jid', 'sender_name', 'type', 'body', 'reply_to_message_id', 'reply_to_sender_jid', 'reply_to_body', 'media_path', 'media_filename', 'media_size', 'status', 'sent_at'])]
+#[Fillable(['whatsapp_chat_id', 'gowa_message_id', 'direction', 'sender_jid', 'sender_name', 'type', 'body', 'reply_to_message_id', 'reply_to_sender_jid', 'reply_to_body', 'media_path', 'media_filename', 'media_size', 'status', 'is_starred', 'starred_at', 'sent_at'])]
 class WhatsAppMessage extends Model
 {
     /** @use HasFactory<WhatsAppMessageFactory> */
@@ -49,6 +51,8 @@ class WhatsAppMessage extends Model
         return [
             'direction' => WhatsAppMessageDirection::class,
             'status' => WhatsAppMessageStatus::class,
+            'is_starred' => 'boolean',
+            'starred_at' => 'datetime',
             'sent_at' => 'datetime',
         ];
     }

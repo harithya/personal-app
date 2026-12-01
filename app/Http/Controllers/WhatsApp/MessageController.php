@@ -11,6 +11,7 @@ use App\Services\WhatsApp\Exceptions\GowaException;
 use App\Services\WhatsApp\MessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
 
 class MessageController extends Controller
 {
@@ -24,6 +25,14 @@ class MessageController extends Controller
     public function store(StoreMessageRequest $request, string $device, string $chat): JsonResponse
     {
         $chatModel = $this->chats->resolveChat($request->user(), $device, $chat);
+        $replyToId = trim((string) $request->input('reply_to_message_id', ''));
+        $replyTo = $replyToId !== '' ? $this->messages->findByGowaId($chatModel, $replyToId) : null;
+
+        if ($replyToId !== '' && $replyTo === null) {
+            throw ValidationException::withMessages([
+                'reply_to_message_id' => 'Pesan yang dibalas tidak ditemukan.',
+            ]);
+        }
 
         try {
             $file = $request->file('file');
@@ -32,6 +41,7 @@ class MessageController extends Controller
                 $chatModel,
                 $request->input('body'),
                 $file instanceof UploadedFile ? $file : null,
+                $replyTo,
             );
         } catch (GowaException $exception) {
             return $this->gowaError($exception);

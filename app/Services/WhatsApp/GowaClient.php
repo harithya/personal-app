@@ -165,12 +165,13 @@ class GowaClient
     /**
      * @return array<string, mixed>
      */
-    public function sendMessage(string $deviceId, string $chatJid, string $message): array
+    public function sendMessage(string $deviceId, string $chatJid, string $message, ?string $replyMessageId = null): array
     {
-        return $this->send(fn (): Response => $this->request($deviceId)->post('/send/message', [
+        return $this->send(fn (): Response => $this->request($deviceId)->post('/send/message', array_filter([
             'phone' => $chatJid,
             'message' => $message,
-        ]));
+            'reply_message_id' => $replyMessageId,
+        ], fn (mixed $value): bool => $value !== null && $value !== '')));
     }
 
     /**
@@ -205,13 +206,14 @@ class GowaClient
      *
      * @return array<string, mixed>
      */
-    public function sendImage(string $deviceId, string $chatJid, string $contents, string $filename, ?string $caption = null): array
+    public function sendImage(string $deviceId, string $chatJid, string $contents, string $filename, ?string $caption = null, ?string $replyMessageId = null): array
     {
         return $this->send(fn (): Response => $this->baseRequest($deviceId)
             ->attach('image', $contents, $filename)
             ->post('/send/image', array_filter([
                 'phone' => $chatJid,
                 'caption' => $caption,
+                'reply_message_id' => $replyMessageId,
             ], fn (mixed $value): bool => $value !== null && $value !== '')));
     }
 
@@ -220,14 +222,28 @@ class GowaClient
      *
      * @return array<string, mixed>
      */
-    public function sendFile(string $deviceId, string $chatJid, string $contents, string $filename, ?string $caption = null): array
+    public function sendFile(string $deviceId, string $chatJid, string $contents, string $filename, ?string $caption = null, ?string $replyMessageId = null): array
     {
         return $this->send(fn (): Response => $this->baseRequest($deviceId)
             ->attach('file', $contents, $filename)
             ->post('/send/file', array_filter([
                 'phone' => $chatJid,
                 'caption' => $caption,
+                'reply_message_id' => $replyMessageId,
             ], fn (mixed $value): bool => $value !== null && $value !== '')));
+    }
+
+    /**
+     * Star or unstar a stored GOWA message.
+     */
+    public function setMessageStarred(string $deviceId, string $chatJid, string $messageId, bool $starred): void
+    {
+        $action = $starred ? 'star' : 'unstar';
+
+        $this->send(fn (): Response => $this->request($deviceId)->post(
+            '/message/'.rawurlencode($messageId).'/'.$action,
+            ['phone' => $chatJid],
+        ));
     }
 
     /**

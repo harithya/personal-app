@@ -25,6 +25,7 @@ class StoreMessageRequest extends FormRequest
         return [
             'body' => ['nullable', 'string', 'max:4096', 'required_without:file'],
             'file' => ['nullable', 'file', 'max:16384', 'required_without:body'],
+            'reply_to_message_id' => ['nullable', 'string', 'max:255'],
         ];
     }
 

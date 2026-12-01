@@ -12,6 +12,14 @@ export type PendingMessage = {
     previewUrl?: string;
     status: 'pending' | 'failed';
     sent_at: string;
+    reply_to_body?: string | null;
+    reply_sender_name?: string | null;
+};
+
+export type ReplyTarget = {
+    id: string;
+    body: string | null;
+    sender: string | null;
 };
 
 type SendResponse = {
@@ -48,6 +56,7 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
         chatJid: string,
         body: string,
         file?: File,
+        replyTo?: ReplyTarget | null,
     ): Promise<void> {
         const trimmed = body.trim();
 
@@ -74,6 +83,8 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
                     : undefined,
             status: 'pending',
             sent_at: new Date().toISOString(),
+            reply_to_body: replyTo?.body ?? null,
+            reply_sender_name: replyTo?.sender ?? null,
         };
 
         nextTempId -= 1;
@@ -85,10 +96,15 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
         try {
             const response =
                 file === undefined
-                    ? await http.post<SendResponse>(url, { body: trimmed })
+                    ? await http.post<SendResponse>(url, {
+                          body: trimmed,
+                          ...(replyTo !== undefined && replyTo !== null
+                              ? { reply_to_message_id: replyTo.id }
+                              : {}),
+                      })
                     : await http.post<SendResponse>(
                           url,
-                          buildForm(file, trimmed),
+                          buildForm(file, trimmed, replyTo?.id),
                       );
 
             if (response.message) {
@@ -113,12 +129,16 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
     return { pending, error, send };
 }
 
-function buildForm(file: File, caption: string): FormData {
+function buildForm(file: File, caption: string, replyToId?: string): FormData {
     const form = new FormData();
     form.append('file', file);
 
     if (caption !== '') {
         form.append('body', caption);
+    }
+
+    if (replyToId !== undefined) {
+        form.append('reply_to_message_id', replyToId);
     }
 
     return form;

@@ -1,6 +1,26 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { Archive, ArchiveX, ArrowLeft, Check, CheckCheck, Info, ListChecks, Loader2, Mail, MessageSquareOff, MessageSquarePlus, Plus, Send, Star, X, Tag } from '@lucide/vue';
+import {
+    Archive,
+    ArchiveX,
+    ArrowLeft,
+    Check,
+    CheckCheck,
+    ChevronDown,
+    Info,
+    ListChecks,
+    Loader2,
+    Mail,
+    MessageSquareOff,
+    MessageSquarePlus,
+    Plus,
+    Reply,
+    Send,
+    Star,
+    StarOff,
+    X,
+    Tag,
+} from '@lucide/vue';
 import { PhDotsThreeVertical, PhFileText, PhLinkBreak, PhLinkSimple, PhMagnifyingGlass, PhPaperclip, PhPencilSimple, PhTrash } from '@phosphor-icons/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppShell from '@/components/AppShell.vue';
@@ -26,13 +46,14 @@ import DeviceCard from '@/components/whatsapp/DeviceCard.vue';
 import DeviceEditDialog from '@/components/whatsapp/DeviceEditDialog.vue';
 import MessageStatus from '@/components/whatsapp/MessageStatus.vue';
 import PairDeviceDialog from '@/components/whatsapp/PairDeviceDialog.vue';
+import StarredMessagesDialog from '@/components/whatsapp/StarredMessagesDialog.vue';
 import { useChatAvatar } from '@/composables/useChatAvatar';
 import { useChatInfo } from '@/composables/useChatInfo';
 import { sync as chatSyncRoute } from '@/routes/app/whatsapp';
 import { sync as deviceSyncRoute, readAll as deviceReadAllRoute } from '@/routes/app/whatsapp/device';
-import { media as messageMedia } from '@/routes/app/whatsapp/messages';
+import { media as messageMedia, star as messageStarRoute } from '@/routes/app/whatsapp/messages';
 import { chatFilterOptions, useChatFilter } from '@/composables/useChatFilter';
-import { useChatMessages } from '@/composables/useChatMessages';
+import { useChatMessages, type ReplyTarget } from '@/composables/useChatMessages';
 import { useChatPoll } from '@/composables/useChatPoll';
 import { useChatScroll } from '@/composables/useChatScroll';
 import { reloadDevices, useDeviceActions } from '@/composables/useDeviceActions';
@@ -100,6 +121,8 @@ const draft = ref('');
 const emojiOpen = ref(false);
 const failedMedia = ref(new Set<number>());
 const chatInfoOpen = ref(false);
+const replyingTo = ref<WhatsAppMessage | null>(null);
+const starredOpen = ref(false);
 const messageSearchOpen = ref(false);
 const messageQuery = ref('');
 const messageSearchBar = ref<HTMLElement | null>(null);
@@ -196,11 +219,13 @@ async function sendQueuedAttachments(): Promise<void> {
 
     const items = [...attachmentFiles.value];
     const caption = attachmentCaption.value.trim();
+    const replyTo = replyingTo.value === null ? null : replyTarget(replyingTo.value);
     attachmentSending.value = true;
+    replyingTo.value = null;
 
     try {
         for (const [index, item] of items.entries()) {
-            await send(account.gowa_device_id, chat.jid, index === 0 ? caption : '', item.file);
+            await send(account.gowa_device_id, chat.jid, index === 0 ? caption : '', item.file, index === 0 ? replyTo : null);
         }
     } finally {
         attachmentSending.value = false;
@@ -280,7 +305,11 @@ watch(templateResults, () => {
 
 function expandTemplate(template: WhatsAppMessageTemplate): string {
     const name = selectedChat.value?.name ?? '';
-    const date = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+    const date = new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date());
 
     return template.body.replaceAll('{{nama}}', name).replaceAll('{{tanggal}}', date);
 }
@@ -385,6 +414,7 @@ watch(
     () => props.activeChat?.id,
     () => {
         chatInfoOpen.value = false;
+        replyingTo.value = null;
         closeMessageSearch();
         resetChatInfo();
     },
@@ -413,6 +443,73 @@ function replaceChat(updated: WhatsAppChat): void {
     chatList.value = chatList.value.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
 }
 
+function replyTargetLabel(message: WhatsAppMessage): string {
+    if (message.is_outgoing) {
+        return 'Anda';
+    }
+
+    if (selectedChat.value?.is_group) {
+        return senderLabel(message);
+    }
+
+    return selectedChat.value?.name ?? 'Kontak';
+}
+
+function replyTargetBody(message: WhatsAppMessage): string {
+    const body = message.body?.trim() ?? '';
+
+    if (body !== '') {
+        return body;
+    }
+
+    return message.media_filename ?? `[${message.type}]`;
+}
+
+function replyTarget(message: WhatsAppMessage): ReplyTarget | null {
+    if (message.gowa_message_id === null) {
+        return null;
+    }
+
+    return {
+        id: message.gowa_message_id,
+        body: replyTargetBody(message),
+        sender: replyTargetLabel(message),
+    };
+}
+
+function startReply(message: WhatsAppMessage): void {
+    if (message.gowa_message_id === null) {
+        return;
+    }
+
+    replyingTo.value = message;
+    focusComposer();
+}
+
+function cancelReply(): void {
+    replyingTo.value = null;
+}
+
+async function toggleMessageStarred(message: WhatsAppMessage): Promise<void> {
+    const account = selectedAccount.value;
+    const chat = selectedChat.value;
+
+    if (account === null || chat === null || message.gowa_message_id === null) {
+        return;
+    }
+
+    const payload = await http.put<{ message: WhatsAppMessage }>(
+        messageStarRoute.url({
+            device: account.gowa_device_id,
+            chat: chat.jid,
+            message: message.id,
+        }),
+        { starred: !message.is_starred },
+    );
+
+    mergeMessages([payload.message]);
+}
+
 async function markChatUnread(chat: WhatsAppChat): Promise<void> {
     const account = selectedAccount.value;
 
@@ -432,9 +529,15 @@ async function toggleChatArchived(chat: WhatsAppChat): Promise<void> {
         return;
     }
 
-    const payload = await http.put<{ chat: WhatsAppChat }>(chatArchiveRoute.url({ device: account.gowa_device_id, chat: chat.jid }), {
-        archived: !chat.is_archived,
-    });
+    const payload = await http.put<{ chat: WhatsAppChat }>(
+        chatArchiveRoute.url({
+            device: account.gowa_device_id,
+            chat: chat.jid,
+        }),
+        {
+            archived: !chat.is_archived,
+        },
+    );
 
     replaceChat(payload.chat);
 }
@@ -448,7 +551,10 @@ async function markAllChatsRead(): Promise<void> {
 
     const payload = await http.post<{ chats: WhatsAppChat[] }>(deviceReadAllRoute.url({ device: account.gowa_device_id }));
 
-    chatList.value = chatList.value.map((chat) => ({ ...chat, unread_count: 0 }));
+    chatList.value = chatList.value.map((chat) => ({
+        ...chat,
+        unread_count: 0,
+    }));
 
     mergeChatList(payload.chats.map((chat) => ({ ...chat, unread_count: 0 })));
 }
@@ -670,7 +776,11 @@ function mediaUrl(message: WhatsAppMessage): string | undefined {
         return undefined;
     }
 
-    return messageMedia.url({ device: account.gowa_device_id, chat: chat.jid, message: message.id });
+    return messageMedia.url({
+        device: account.gowa_device_id,
+        chat: chat.jid,
+        message: message.id,
+    });
 }
 
 function chatAvatarUrl(chat: WhatsAppChat): string | undefined {
@@ -692,8 +802,11 @@ async function sendMessage(): Promise<void> {
         return;
     }
 
+    const replyTo = replyingTo.value === null ? null : replyTarget(replyingTo.value);
+
     draft.value = '';
-    await send(account.gowa_device_id, chat.jid, body);
+    replyingTo.value = null;
+    await send(account.gowa_device_id, chat.jid, body, undefined, replyTo);
 }
 
 type ChatSyncPayload = {
@@ -874,7 +987,7 @@ function onPaste(event: ClipboardEvent): void {
                         Diarsipkan
                         <Check v-if="chatArchived" class="ml-auto size-4" />
                     </DropdownMenuItem>
-                    <DropdownMenuItem>
+                    <DropdownMenuItem @select="starredOpen = true">
                         <Star class="size-4" />
                         Pesan berbintang
                     </DropdownMenuItem>
@@ -899,7 +1012,8 @@ function onPaste(event: ClipboardEvent): void {
                 <AlertDialogHeader>
                     <AlertDialogTitle>Hapus perangkat?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        <span class="font-medium text-foreground">{{ pendingDelete?.name }}</span> akan dilepas dari akun ini. Riwayat chat di perangkatmu tidak terhapus.
+                        <span class="font-medium text-foreground">{{ pendingDelete?.name }}</span>
+                        akan dilepas dari akun ini. Riwayat chat di perangkatmu tidak terhapus.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -1067,8 +1181,12 @@ function onPaste(event: ClipboardEvent): void {
                         </Avatar>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-medium">{{ selectedChat.name }}</p>
-                        <p class="text-xs text-muted-foreground">{{ formatter.chatSubtitle(selectedChat.jid, selectedChat.is_group) }}</p>
+                        <p class="truncate text-sm font-medium">
+                            {{ selectedChat.name }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            {{ formatter.chatSubtitle(selectedChat.jid, selectedChat.is_group) }}
+                        </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-0.5">
                         <Button variant="ghost" size="icon-sm" type="button" aria-label="Cari pesan" :aria-expanded="messageSearchOpen" @click="toggleMessageSearch">
@@ -1104,51 +1222,107 @@ function onPaste(event: ClipboardEvent): void {
                                 <AvatarFallback class="text-[10px]">{{ senderInitials(message) }}</AvatarFallback>
                             </Avatar>
                             <div v-else-if="selectedChat?.is_group && !message.is_outgoing" class="size-7 shrink-0" />
-                            <div
-                                :class="[
-                                    message.is_outgoing
-                                        ? 'rounded-br-sm bg-primary text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15'
-                                        : 'rounded-bl-sm bg-muted text-foreground',
-                                    isMediaMessage(message) && message.type !== 'document' ? 'w-72' : '',
-                                ]"
-                                class="max-w-[75%] min-w-0 rounded-2xl px-3 py-2 break-words">
-                                <p v-if="showGroupSender(message, index)" class="mb-0.5 text-xs font-semibold text-foreground/80">{{ senderLabel(message) }}</p>
+                            <div :class="['group relative max-w-[75%] min-w-0', isMediaMessage(message) && message.type !== 'document' ? 'w-72' : '']">
                                 <div
-                                    v-if="message.reply_to_message_id"
-                                    :class="
+                                    :class="[
                                         message.is_outgoing
-                                            ? 'border-primary-foreground/40 bg-primary-foreground/10 dark:border-foreground/25 dark:bg-foreground/5'
-                                            : 'border-foreground/25 bg-foreground/5'
-                                    "
-                                    class="mb-1.5 rounded border-l-2 px-2 py-1">
-                                    <p class="text-[11px] leading-tight font-semibold opacity-90">{{ quotedSenderLabel(message) }}</p>
-                                    <p class="line-clamp-2 text-xs leading-snug opacity-75">{{ quotedBody(message) }}</p>
+                                            ? 'rounded-br-sm bg-primary text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15'
+                                            : 'rounded-bl-sm bg-muted text-foreground',
+                                    ]"
+                                    class="min-w-0 rounded-2xl px-3 py-2 break-words select-text">
+                                    <p v-if="showGroupSender(message, index)" class="mb-0.5 text-xs font-semibold text-foreground/80">
+                                        {{ senderLabel(message) }}
+                                    </p>
+                                    <div
+                                        v-if="message.reply_to_message_id"
+                                        :class="
+                                            message.is_outgoing
+                                                ? 'border-primary-foreground/40 bg-primary-foreground/10 dark:border-foreground/25 dark:bg-foreground/5'
+                                                : 'border-foreground/25 bg-foreground/5'
+                                        "
+                                        class="mb-1.5 rounded border-l-2 px-2 py-1">
+                                        <p class="text-[11px] leading-tight font-semibold opacity-90">
+                                            {{ quotedSenderLabel(message) }}
+                                        </p>
+                                        <p class="line-clamp-2 text-xs leading-snug opacity-75">
+                                            {{ quotedBody(message) }}
+                                        </p>
+                                    </div>
+                                    <template v-if="message.type === 'image' || message.type === 'sticker'">
+                                        <button
+                                            v-if="mediaUrl(message) && !failedMedia.has(message.id)"
+                                            type="button"
+                                            class="block w-full cursor-zoom-in"
+                                            @pointerdown.stop
+                                            @click.stop="openLightbox(message)">
+                                            <img :src="mediaUrl(message)" alt="" loading="lazy" class="max-h-80 w-full rounded-lg object-contain" @error="failedMedia.add(message.id)" />
+                                        </button>
+                                        <p v-else class="text-sm">
+                                            {{ message.type === 'sticker' ? 'Stiker tidak tersedia' : 'Gambar tidak tersedia' }}
+                                        </p>
+                                    </template>
+                                    <video
+                                        v-else-if="(message.type === 'video' || message.type === 'video_note') && mediaUrl(message)"
+                                        :src="mediaUrl(message)"
+                                        controls
+                                        class="max-h-80 w-full rounded-lg object-contain"
+                                        @pointerdown.stop
+                                        @click.stop />
+                                    <audio
+                                        v-else-if="(message.type === 'audio' || message.type === 'ptt') && mediaUrl(message)"
+                                        :src="mediaUrl(message)"
+                                        controls
+                                        class="w-64 max-w-full"
+                                        @pointerdown.stop
+                                        @click.stop />
+                                    <a
+                                        v-else-if="message.type === 'document' && mediaUrl(message)"
+                                        :href="mediaUrl(message)"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="flex items-center gap-2 py-0.5"
+                                        @pointerdown.stop
+                                        @click.stop>
+                                        <PhFileText weight="duotone" class="size-5 shrink-0 opacity-80" />
+                                        <span class="min-w-0 flex-1 truncate text-sm">{{ message.media_filename ?? 'Dokumen' }}</span>
+                                        <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.media_size) }}</span>
+                                    </a>
+                                    <p v-else class="text-sm break-words whitespace-pre-line">
+                                        {{ message.body ?? `[${message.type}]` }}
+                                    </p>
+                                    <p v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm break-words whitespace-pre-line">
+                                        {{ message.body }}
+                                    </p>
+                                    <span
+                                        :class="message.is_outgoing ? 'text-primary-foreground/70 dark:text-muted-foreground' : 'text-muted-foreground'"
+                                        class="mt-1 flex items-center justify-end gap-1 text-[10px]">
+                                        <Star v-if="message.is_starred" class="size-3 fill-current" />
+                                        {{ formatter.messageTime(message.sent_at) }}
+                                        <MessageStatus v-if="message.is_outgoing" :status="message.status" />
+                                    </span>
                                 </div>
-                                <template v-if="message.type === 'image' || message.type === 'sticker'">
-                                    <button v-if="mediaUrl(message) && !failedMedia.has(message.id)" type="button" class="block w-full cursor-zoom-in" @click="openLightbox(message)">
-                                        <img :src="mediaUrl(message)" alt="" loading="lazy" class="max-h-80 w-full rounded-lg object-contain" @error="failedMedia.add(message.id)" />
-                                    </button>
-                                    <p v-else class="text-sm">{{ message.type === 'sticker' ? 'Stiker tidak tersedia' : 'Gambar tidak tersedia' }}</p>
-                                </template>
-                                <video
-                                    v-else-if="(message.type === 'video' || message.type === 'video_note') && mediaUrl(message)"
-                                    :src="mediaUrl(message)"
-                                    controls
-                                    class="max-h-80 w-full rounded-lg object-contain" />
-                                <audio v-else-if="(message.type === 'audio' || message.type === 'ptt') && mediaUrl(message)" :src="mediaUrl(message)" controls class="w-64 max-w-full" />
-                                <a v-else-if="message.type === 'document' && mediaUrl(message)" :href="mediaUrl(message)" target="_blank" rel="noopener" class="flex items-center gap-2 py-0.5">
-                                    <PhFileText weight="duotone" class="size-5 shrink-0 opacity-80" />
-                                    <span class="min-w-0 flex-1 truncate text-sm">{{ message.media_filename ?? 'Dokumen' }}</span>
-                                    <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.media_size) }}</span>
-                                </a>
-                                <p v-else class="text-sm break-words whitespace-pre-line">{{ message.body ?? `[${message.type}]` }}</p>
-                                <p v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm break-words whitespace-pre-line">{{ message.body }}</p>
-                                <span
-                                    :class="message.is_outgoing ? 'text-primary-foreground/70 dark:text-muted-foreground' : 'text-muted-foreground'"
-                                    class="mt-1 flex items-center justify-end gap-1 text-[10px]">
-                                    {{ formatter.messageTime(message.sent_at) }}
-                                    <MessageStatus v-if="message.is_outgoing" :status="message.status" />
-                                </span>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger as-child>
+                                        <button
+                                            type="button"
+                                            aria-label="Menu pesan"
+                                            :class="message.is_outgoing ? 'bg-primary text-primary-foreground/70 dark:bg-primary/10 dark:text-muted-foreground' : 'bg-muted text-muted-foreground'"
+                                            class="absolute top-1 right-1 z-10 inline-flex items-center justify-center rounded-full p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none">
+                                            <ChevronDown class="size-3.5" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent :align="message.is_outgoing ? 'end' : 'start'" class="w-44">
+                                        <DropdownMenuItem :disabled="message.gowa_message_id === null" @select="startReply(message)">
+                                            <Reply />
+                                            Balas
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem :disabled="message.gowa_message_id === null" @select="toggleMessageStarred(message)">
+                                            <StarOff v-if="message.is_starred" />
+                                            <Star v-else />
+                                            {{ message.is_starred ? 'Hapus bintang' : 'Beri bintang' }}
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             </div>
                             <span v-if="message.status === 'failed'" class="mt-0.5 text-[10px] text-destructive">Gagal terkirim</span>
                         </div>
@@ -1156,13 +1330,25 @@ function onPaste(event: ClipboardEvent): void {
                             <div
                                 class="max-w-[75%] min-w-0 rounded-2xl rounded-br-sm bg-primary px-3 py-2 break-words text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15"
                                 :class="message.type !== 'document' && message.previewUrl ? 'w-72' : ''">
+                                <div
+                                    v-if="message.reply_sender_name"
+                                    class="mb-1.5 rounded border-l-2 border-primary-foreground/40 bg-primary-foreground/10 px-2 py-1 dark:border-foreground/25 dark:bg-foreground/5">
+                                    <p class="text-[11px] leading-tight font-semibold opacity-90">
+                                        {{ message.reply_sender_name }}
+                                    </p>
+                                    <p class="line-clamp-2 text-xs leading-snug opacity-75">
+                                        {{ message.reply_to_body }}
+                                    </p>
+                                </div>
                                 <img v-if="message.previewUrl" :src="message.previewUrl" alt="" class="max-h-80 w-full rounded-lg object-contain" />
                                 <div v-else-if="message.type === 'document'" class="flex items-center gap-2 py-0.5">
                                     <PhFileText weight="duotone" class="size-5 shrink-0 opacity-80" />
                                     <span class="min-w-0 flex-1 truncate text-sm">{{ message.filename ?? 'Dokumen' }}</span>
                                     <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.size) }}</span>
                                 </div>
-                                <p v-if="message.body" class="text-sm break-words whitespace-pre-line">{{ message.body }}</p>
+                                <p v-if="message.body" class="text-sm break-words whitespace-pre-line">
+                                    {{ message.body }}
+                                </p>
                                 <span class="mt-1 flex items-center justify-end gap-1 text-[10px] text-primary-foreground/70 dark:text-muted-foreground">
                                     {{ formatter.messageTime(message.sent_at) }}
                                     <MessageStatus :status="message.status" />
@@ -1173,8 +1359,21 @@ function onPaste(event: ClipboardEvent): void {
                 </div>
 
                 <div class="shrink-0 border-t">
+                    <div v-if="replyingTo" class="mx-3 mt-2 flex items-start gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-2 py-1.5">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[11px] font-semibold text-primary">Membalas {{ replyTargetLabel(replyingTo) }}</p>
+                            <p class="line-clamp-2 text-xs text-muted-foreground">
+                                {{ replyTargetBody(replyingTo) }}
+                            </p>
+                        </div>
+                        <Button variant="ghost" size="icon-sm" type="button" aria-label="Batal balas" @click="cancelReply">
+                            <X />
+                        </Button>
+                    </div>
                     <p v-if="selectedAccount?.status !== 'connected'" class="px-3 pt-2 text-[11px] text-muted-foreground">Perangkat belum terhubung. Tautkan dulu sebelum mengirim pesan.</p>
-                    <p v-if="sendError" class="px-3 pt-2 text-[11px] text-destructive">{{ sendError }}</p>
+                    <p v-if="sendError" class="px-3 pt-2 text-[11px] text-destructive">
+                        {{ sendError }}
+                    </p>
                     <Popover :open="templateMenuOpen">
                         <PopoverTrigger as-child>
                             <form ref="composerForm" class="flex items-end gap-2 px-3 py-2" @submit.prevent="sendMessage" @paste="onPaste">
@@ -1246,8 +1445,12 @@ function onPaste(event: ClipboardEvent): void {
                     <div v-else class="flex flex-col items-center gap-3 text-center">
                         <PhFileText weight="duotone" class="size-12 text-muted-foreground" />
                         <div>
-                            <p class="max-w-xs truncate text-sm font-medium">{{ activeAttachment.file.name }}</p>
-                            <p class="text-xs text-muted-foreground">{{ formatter.fileSize(activeAttachment.file.size) }}</p>
+                            <p class="max-w-xs truncate text-sm font-medium">
+                                {{ activeAttachment.file.name }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ formatter.fileSize(activeAttachment.file.size) }}
+                            </p>
                         </div>
                     </div>
                     <Button
@@ -1281,7 +1484,9 @@ function onPaste(event: ClipboardEvent): void {
 
                 <Textarea v-model="attachmentCaption" :disabled="attachmentSending" rows="2" placeholder="Tambah keterangan" />
 
-                <p v-if="sendError" class="text-[11px] text-destructive">{{ sendError }}</p>
+                <p v-if="sendError" class="text-[11px] text-destructive">
+                    {{ sendError }}
+                </p>
 
                 <DialogFooter>
                     <Button variant="outline" type="button" :disabled="attachmentSending" @click="closeAttachmentDialog(false)">Batal</Button>
@@ -1295,6 +1500,8 @@ function onPaste(event: ClipboardEvent): void {
         </Dialog>
 
         <ChatLabelDialog v-model:open="labelDialogOpen" :labels="props.labels" :chat="labelDialogChat" :device="selectedAccount?.gowa_device_id ?? null" @changed="reloadLabels" @saved="replaceChat" />
+
+        <StarredMessagesDialog v-model:open="starredOpen" :device="selectedAccount?.gowa_device_id ?? null" />
 
         <ChatInfoPanel
             v-model:open="chatInfoOpen"

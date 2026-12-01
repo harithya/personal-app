@@ -103,8 +103,26 @@ export type WhatsAppMessage = {
     media_filename: string | null;
     media_size: number | null;
     status: WhatsAppMessageStatus;
+    is_starred: boolean;
+    starred_at: string | null;
     sent_at: string;
     is_outgoing: boolean;
+};
+
+export type WhatsAppStarredMessage = {
+    id: number;
+    chat: {
+        jid: string;
+        name: string;
+        is_group: boolean;
+    };
+    sender_name: string | null;
+    sender_jid: string | null;
+    type: string;
+    body: string | null;
+    media_filename: string | null;
+    is_outgoing: boolean;
+    sent_at: string;
 };
 
 export type WhatsAppContact = {

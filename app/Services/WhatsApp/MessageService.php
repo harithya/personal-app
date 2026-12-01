@@ -5,6 +5,7 @@ namespace App\Services\WhatsApp;
 use App\Enums\WhatsAppMessageDirection;
 use App\Enums\WhatsAppMessageStatus;
 use App\Models\WhatsAppChat;
+use App\Models\WhatsAppDevice;
 use App\Models\WhatsAppMessage;
 use App\Repositories\WhatsApp\ChatRepository;
 use App\Repositories\WhatsApp\MessageRepository;
@@ -108,7 +109,7 @@ class MessageService
         }
     }
 
-    public function send(WhatsAppChat $chat, ?string $body = null, ?UploadedFile $file = null): WhatsAppMessage
+    public function send(WhatsAppChat $chat, ?string $body = null, ?UploadedFile $file = null, ?WhatsAppMessage $replyTo = null): WhatsAppMessage
     {
         $device = $chat->device;
         $body = trim((string) $body);
@@ -123,6 +124,7 @@ class MessageService
         }
 
         $type = $file === null ? 'text' : $this->mediaType($file);
+        $replyMessageId = $replyTo?->gowa_message_id;
 
         $message = $this->messages->create($chat, [
             'direction' => WhatsAppMessageDirection::Outgoing,
@@ -132,12 +134,13 @@ class MessageService
             'media_size' => $file?->getSize(),
             'status' => WhatsAppMessageStatus::Pending,
             'sent_at' => now(),
+            ...$this->replyAttributes($replyTo),
         ]);
 
         try {
             $result = $file === null
-                ? $this->client->sendMessage($device->gowa_device_id, $chat->jid, (string) $body)
-                : $this->sendAttachment($device->gowa_device_id, $chat, $type, $body, $file);
+                ? $this->client->sendMessage($device->gowa_device_id, $chat->jid, (string) $body, $replyMessageId)
+                : $this->sendAttachment($device->gowa_device_id, $chat, $type, $body, $file, $replyMessageId);
 
             $message = $this->messages->update($message, [
                 'gowa_message_id' => $result['message_id'] ?? null,
@@ -162,19 +165,36 @@ class MessageService
     /**
      * @return array<string, mixed>
      */
+    private function replyAttributes(?WhatsAppMessage $replyTo): array
+    {
+        if ($replyTo === null || $replyTo->gowa_message_id === null) {
+            return [];
+        }
+
+        return [
+            'reply_to_message_id' => $replyTo->gowa_message_id,
+            'reply_to_sender_jid' => $replyTo->isOutgoing() ? null : $replyTo->sender_jid,
+            'reply_to_body' => $this->previewText($replyTo->body, $replyTo->type, $replyTo->media_filename),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function sendAttachment(
         string $deviceId,
         WhatsAppChat $chat,
         string $type,
         ?string $body,
         UploadedFile $file,
+        ?string $replyMessageId = null,
     ): array {
         $contents = (string) file_get_contents($file->getRealPath());
         $filename = $file->getClientOriginalName();
 
         return $type === 'image'
-            ? $this->client->sendImage($deviceId, $chat->jid, $contents, $filename, $body)
-            : $this->client->sendFile($deviceId, $chat->jid, $contents, $filename, $body);
+            ? $this->client->sendImage($deviceId, $chat->jid, $contents, $filename, $body, $replyMessageId)
+            : $this->client->sendFile($deviceId, $chat->jid, $contents, $filename, $body, $replyMessageId);
     }
 
     private function mediaType(UploadedFile $file): string
@@ -226,6 +246,41 @@ class MessageService
     public function findMessage(WhatsAppChat $chat, int $messageId): ?WhatsAppMessage
     {
         return $this->messages->findForChat($chat, $messageId);
+    }
+
+    public function findByGowaId(WhatsAppChat $chat, string $gowaMessageId): ?WhatsAppMessage
+    {
+        return $this->messages->findByGowaId($chat, $gowaMessageId);
+    }
+
+    public function setStarred(WhatsAppMessage $message, bool $starred): WhatsAppMessage
+    {
+        $chat = $message->chat;
+        $device = $chat?->device;
+        $gowaMessageId = $message->gowa_message_id;
+
+        if ($chat === null || $device === null || ! $device->isConnected()) {
+            throw new GowaRequestException('DEVICE_NOT_CONNECTED', 'Perangkat belum terhubung ke WhatsApp.', 422);
+        }
+
+        if ($gowaMessageId === null) {
+            throw new GowaRequestException('MESSAGE_NOT_SYNCED', 'Pesan ini belum tersinkron ke GOWA.', 422);
+        }
+
+        $this->client->setMessageStarred($device->gowa_device_id, $chat->jid, $gowaMessageId, $starred);
+
+        return $this->messages->update($message, [
+            'is_starred' => $starred,
+            'starred_at' => $starred ? now() : null,
+        ]);
+    }
+
+    /**
+     * @return Collection<int, WhatsAppMessage>
+     */
+    public function starredForDevice(WhatsAppDevice $device): Collection
+    {
+        return $this->messages->starredForDevice($device);
     }
 
     /**

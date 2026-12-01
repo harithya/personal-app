@@ -17,6 +17,8 @@ use App\Http\Controllers\WhatsApp\DeviceController;
 use App\Http\Controllers\WhatsApp\LabelController;
 use App\Http\Controllers\WhatsApp\MessageController;
 use App\Http\Controllers\WhatsApp\MessageMediaController;
+use App\Http\Controllers\WhatsApp\MessageStarController;
+use App\Http\Controllers\WhatsApp\StarredMessageController;
 use App\Http\Controllers\WhatsApp\TemplateController;
 use App\Http\Controllers\WhatsApp\WebhookController;
 use App\Http\Controllers\WhatsApp\WhatsAppController;
@@ -96,7 +98,13 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/app/whatsapp/{device}/sync', [WhatsAppController::class, 'deviceSync'])->name('app.whatsapp.device.sync');
 
+    Route::get('/app/whatsapp/{device}/starred', StarredMessageController::class)->name('app.whatsapp.device.starred');
+
     Route::get('/app/whatsapp/{device}/{chat}/sync', [WhatsAppController::class, 'sync'])->name('app.whatsapp.sync');
+
+    Route::put('/app/whatsapp/{device}/{chat}/{message}/star', MessageStarController::class)
+        ->whereNumber('message')
+        ->name('app.whatsapp.messages.star');
 
     Route::get('/app/whatsapp/{device}/{chat}/info', ChatInfoController::class)->name('app.whatsapp.chat.info');
 
