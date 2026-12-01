@@ -149,7 +149,7 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
             </SidebarGroup>
             <SidebarGroup>
                 <SidebarGroupLabel class="justify-between gap-1 pr-1">
-                    <span>Perangkat</span>
+                    <span>Channel</span>
                     <button
                         type="button"
                         class="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
@@ -161,7 +161,7 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                 <SidebarGroupContent>
                     <SidebarMenu>
                         <SidebarMenuItem v-for="device in devices" :key="device.gowa_device_id">
-                            <SidebarMenuButton :is-active="isActive(deviceUrl(device))" :tooltip="device.name" :class="isActive(deviceUrl(device)) && activeItemClass" as-child>
+                            <SidebarMenuButton :tooltip="device.name" as-child>
                                 <Link :href="deviceUrl(device)">
                                     <span :class="['flex size-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white', deviceColor(device)]">
                                         {{ deviceInitial(device) }}
@@ -172,7 +172,7 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                             </SidebarMenuButton>
                         </SidebarMenuItem>
                         <SidebarMenuItem v-if="devices.length === 0">
-                            <span class="block px-2 py-1.5 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">Belum ada perangkat</span>
+                            <span class="block px-2 py-1.5 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">Belum ada channel</span>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroupContent>
