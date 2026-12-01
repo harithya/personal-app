@@ -2,7 +2,7 @@
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhSignOut, PhTextAa, PhUserCircle } from '@phosphor-icons/vue';
+import { PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -73,7 +73,7 @@ const groups: NavGroup[] = [
         items: [
             { title: 'Dashboard', url: '/app/dashboard', icon: PhHouseLine },
             { title: 'WhatsApp', url: '/app/whatsapp', icon: PhChatCircleDots },
-            { title: 'Template', url: '/app/templates', icon: PhTextAa },
+            { title: 'Template', url: '/app/templates', icon: PhNotepad },
         ],
     },
 ];
