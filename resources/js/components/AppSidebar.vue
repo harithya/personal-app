@@ -2,7 +2,7 @@
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhCaretRight, PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhPlus, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
+import { PhCaretRight, PhCaretUpDown, PhChatCircleDots, PhHouseLine, PhLockKey, PhMagnifyingGlass, PhNotepad, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -84,10 +84,6 @@ function deviceInitial(device: SidebarDevice): string {
     return device.name.trim().charAt(0).toUpperCase() || '?';
 }
 
-function addDevice(): void {
-    router.visit(`/app/whatsapp?pair=${Date.now()}`);
-}
-
 const groups: NavGroup[] = [
     {
         label: 'Overview',
@@ -137,15 +133,8 @@ const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs
                 </SidebarGroupContent>
             </SidebarGroup>
             <SidebarGroup>
-                <SidebarGroupLabel class="justify-between gap-1 pr-1">
+                <SidebarGroupLabel>
                     <span>Channel</span>
-                    <button
-                        type="button"
-                        class="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-                        aria-label="Tambah perangkat"
-                        @click="addDevice">
-                        <PhPlus :size="14" />
-                    </button>
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
                     <SidebarMenu>
