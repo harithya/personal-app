@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppDevice;
+use App\Models\WhatsAppLabel;
 use App\Models\WhatsAppMessage;
 
 beforeEach(function () {
@@ -64,6 +65,52 @@ test('marks selected chats as read and unread', function () {
         ->assertJsonPath('chats.0.unread_count', 1);
 
     expect($chat->refresh()->unread_count)->toBe(1);
+});
+
+test('adds labels to every selected chat without removing existing labels', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $first = WhatsAppChat::factory()->for($device, 'device')->create();
+    $second = WhatsAppChat::factory()->for($device, 'device')->create();
+
+    $existing = WhatsAppLabel::factory()->create();
+    $added = WhatsAppLabel::factory()->create();
+    $first->labels()->attach($existing);
+
+    $this->postJson(route('app.whatsapp.chats.bulk', ['device' => $device->gowa_device_id]), [
+        'action' => 'label',
+        'labels' => [$added->id],
+        'chats' => [$first->jid, $second->jid],
+    ])
+        ->assertOk()
+        ->assertJsonCount(2, 'chats');
+
+    expect($first->refresh()->labels->pluck('id')->all())->toContain($existing->id, $added->id)
+        ->and($second->refresh()->labels->pluck('id')->all())->toBe([$added->id]);
+});
+
+test('rejects labels that belong to another user', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create();
+    $foreign = WhatsAppLabel::factory()->for(User::factory(), 'user')->create();
+
+    $this->postJson(route('app.whatsapp.chats.bulk', ['device' => $device->gowa_device_id]), [
+        'action' => 'label',
+        'labels' => [$foreign->id],
+        'chats' => [$chat->jid],
+    ])->assertUnprocessable()->assertJsonValidationErrors('labels.0');
+
+    expect($chat->refresh()->labels)->toHaveCount(0);
+});
+
+test('requires at least one label for the label action', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create();
+
+    $this->postJson(route('app.whatsapp.chats.bulk', ['device' => $device->gowa_device_id]), [
+        'action' => 'label',
+        'labels' => [],
+        'chats' => [$chat->jid],
+    ])->assertUnprocessable()->assertJsonValidationErrors('labels');
 });
 
 test('rejects an unknown bulk action', function () {

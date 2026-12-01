@@ -41,6 +41,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Textarea } from '@/components/ui/textarea';
 import ChatInfoPanel from '@/components/whatsapp/ChatInfoPanel.vue';
+import BulkChatLabelDialog from '@/components/whatsapp/BulkChatLabelDialog.vue';
 import ChatLabelFilter from '@/components/whatsapp/ChatLabelFilter.vue';
 import ChatLabelDialog from '@/components/whatsapp/ChatLabelDialog.vue';
 import ChatListItem from '@/components/whatsapp/ChatListItem.vue';
@@ -153,6 +154,7 @@ const lightboxSrc = ref<string | undefined>(undefined);
 const selectingChats = ref(false);
 const selectedChatJids = ref<string[]>([]);
 const bulkProcessing = ref(false);
+const bulkLabelOpen = ref(false);
 const messageViewport = ref<HTMLElement | null>(null);
 const composerForm = ref<HTMLFormElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -612,6 +614,7 @@ function startChatSelection(): void {
 function stopChatSelection(): void {
     selectingChats.value = false;
     selectedChatJids.value = [];
+    bulkLabelOpen.value = false;
 }
 
 function isChatSelected(chat: WhatsAppChat): boolean {
@@ -638,6 +641,30 @@ async function runBulkChatAction(action: 'archive' | 'unarchive' | 'read' | 'unr
         });
 
         mergeChatList(payload.chats);
+        stopChatSelection();
+    } finally {
+        bulkProcessing.value = false;
+    }
+}
+
+async function runBulkLabelAction(labelIds: number[]): Promise<void> {
+    const account = selectedAccount.value;
+
+    if (account === null || selectedChatJids.value.length === 0 || bulkProcessing.value) {
+        return;
+    }
+
+    bulkProcessing.value = true;
+
+    try {
+        const payload = await http.post<{ chats: WhatsAppChat[] }>(chatBulkRoute.url({ device: account.gowa_device_id }), {
+            action: 'label',
+            labels: labelIds,
+            chats: selectedChatJids.value,
+        });
+
+        mergeChatList(payload.chats);
+        bulkLabelOpen.value = false;
         stopChatSelection();
     } finally {
         bulkProcessing.value = false;
@@ -1244,6 +1271,14 @@ function onPaste(event: ClipboardEvent): void {
                             </TooltipTrigger>
                             <TooltipContent>Tandai belum dibaca</TooltipContent>
                         </Tooltip>
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <Button variant="ghost" size="icon-sm" type="button" aria-label="Set label" :disabled="selectedChatJids.length === 0 || bulkProcessing" @click="bulkLabelOpen = true">
+                                    <Tag />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Set label</TooltipContent>
+                        </Tooltip>
                     </template>
                     <template v-else-if="chatArchived">
                         <Button variant="ghost" size="icon-sm" type="button" aria-label="Kembali" @click="setChatArchived(false)">
@@ -1664,6 +1699,8 @@ function onPaste(event: ClipboardEvent): void {
         </Dialog>
 
         <ChatLabelDialog v-model:open="labelDialogOpen" :labels="props.labels" :chat="labelDialogChat" :device="selectedAccount?.gowa_device_id ?? null" @changed="reloadLabels" @saved="replaceChat" />
+
+        <BulkChatLabelDialog v-model:open="bulkLabelOpen" :labels="props.labels" :count="selectedChatJids.length" :processing="bulkProcessing" @apply="runBulkLabelAction" />
 
         <StarredMessagesDialog v-model:open="starredOpen" :device="selectedAccount?.gowa_device_id ?? null" />
 
