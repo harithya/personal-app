@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Contacts\ContactController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -44,6 +45,8 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/app/dashboard', [DashboardController::class, 'index'])->name('app.dashboard');
+
+    Route::get('/app/contacts', [ContactController::class, 'index'])->name('app.contacts');
 
     Route::get('/app/settings', [SettingsController::class, 'index'])->name('app.settings');
 

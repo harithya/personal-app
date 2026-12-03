@@ -1,0 +1,193 @@
+<script setup lang="ts">
+import { Check, MoreVertical, Pencil, Plus, Trash2, X } from '@lucide/vue';
+import { ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import LabelColorPicker from '@/components/whatsapp/LabelColorPicker.vue';
+import { labelColors } from '@/lib/whatsapp-labels';
+import type { WhatsAppLabel, WhatsAppLabelColor } from '@/types/whatsapp';
+
+const props = defineProps<{
+    open: boolean;
+    labels: WhatsAppLabel[];
+}>();
+
+const emit = defineEmits<{
+    (e: 'update:open', value: boolean): void;
+    (e: 'update:labels', value: WhatsAppLabel[]): void;
+}>();
+
+const draftLabels = ref<WhatsAppLabel[]>([]);
+const creating = ref(false);
+const draftName = ref('');
+const draftColor = ref<WhatsAppLabelColor>('blue');
+const editingId = ref<number | null>(null);
+const editName = ref('');
+const editColor = ref<WhatsAppLabelColor>('blue');
+
+function hexFor(color: WhatsAppLabelColor): string {
+    return labelColors.find((option) => option.value === color)?.hex ?? '#3b82f6';
+}
+
+function resetForm(): void {
+    creating.value = false;
+    draftName.value = '';
+    editingId.value = null;
+    editName.value = '';
+}
+
+watch(
+    () => props.open,
+    (open) => {
+        if (open) {
+            draftLabels.value = props.labels.map((label) => ({ ...label }));
+            resetForm();
+        }
+    },
+);
+
+function startCreate(): void {
+    creating.value = true;
+    editingId.value = null;
+    draftName.value = '';
+    draftColor.value = 'blue';
+}
+
+function create(): void {
+    const name = draftName.value.trim();
+
+    if (name === '') {
+        return;
+    }
+
+    const ids = draftLabels.value.map((label) => label.id);
+    const nextId = Math.min(0, ...ids) - 1;
+
+    draftLabels.value.push({ id: nextId, name, color: draftColor.value, hex: hexFor(draftColor.value) });
+    resetForm();
+}
+
+function startEdit(label: WhatsAppLabel): void {
+    editingId.value = label.id;
+    editName.value = label.name;
+    editColor.value = label.color;
+    creating.value = false;
+}
+
+function saveEdit(): void {
+    const label = draftLabels.value.find((item) => item.id === editingId.value);
+
+    if (label === undefined) {
+        return;
+    }
+
+    const name = editName.value.trim();
+
+    if (name === '') {
+        return;
+    }
+
+    label.name = name;
+    label.color = editColor.value;
+    label.hex = hexFor(editColor.value);
+    resetForm();
+}
+
+function remove(label: WhatsAppLabel): void {
+    draftLabels.value = draftLabels.value.filter((item) => item.id !== label.id);
+}
+
+function close(): void {
+    emit(
+        'update:labels',
+        draftLabels.value.map((label) => ({ ...label })),
+    );
+    emit('update:open', false);
+}
+</script>
+
+<template>
+    <Dialog :open="props.open" @update:open="emit('update:open', $event)">
+        <DialogContent :show-close-button="false" class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-sm">
+            <DialogHeader class="border-b px-5 py-4 pr-12">
+                <DialogTitle>Label kontak</DialogTitle>
+                <DialogDescription>Kelola label untuk mengelompokkan kontak.</DialogDescription>
+            </DialogHeader>
+
+            <div class="no-scrollbar max-h-80 overflow-y-auto py-1">
+                <ul v-if="draftLabels.length">
+                    <li v-for="label in draftLabels" :key="label.id" class="group px-3 py-2 transition-colors hover:bg-muted/60">
+                        <div v-if="editingId === label.id" class="py-1">
+                            <div class="flex items-center gap-2">
+                                <LabelColorPicker v-model="editColor" />
+                                <Input v-model="editName" class="h-7 flex-1 text-sm" maxlength="40" @keydown.enter.prevent="saveEdit" @keydown.esc.prevent="resetForm" />
+                                <Button variant="ghost" size="icon-xs" type="button" aria-label="Simpan perubahan" @click="saveEdit">
+                                    <Check />
+                                </Button>
+                                <Button variant="ghost" size="icon-xs" type="button" aria-label="Batalkan perubahan" @click="resetForm">
+                                    <X />
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div v-else class="flex items-center gap-2.5">
+                            <span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: label.hex }" aria-hidden="true" />
+                            <span class="min-w-0 flex-1 truncate text-sm">{{ label.name }}</span>
+
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon-xs"
+                                        type="button"
+                                        class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+                                        :aria-label="`Aksi ${label.name}`">
+                                        <MoreVertical />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" class="w-40 rounded-xl">
+                                    <DropdownMenuItem class="gap-2" @select="startEdit(label)">
+                                        <Pencil />
+                                        <span>Ubah</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem variant="destructive" class="gap-2" @select="remove(label)">
+                                        <Trash2 />
+                                        <span>Hapus</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </li>
+                </ul>
+
+                <p v-else-if="!creating" class="px-3 py-6 text-center text-xs text-muted-foreground">Belum ada label.</p>
+
+                <div v-if="creating" class="flex items-center gap-2.5 px-3 py-2">
+                    <LabelColorPicker v-model="draftColor" />
+                    <Input v-model="draftName" class="h-7 flex-1 text-sm" placeholder="Label baru" maxlength="40" autofocus @keydown.enter.prevent="create" />
+                    <Button variant="ghost" size="icon-xs" type="button" :disabled="draftName.trim() === ''" aria-label="Tambah label" @click="create">
+                        <Check />
+                    </Button>
+                    <Button variant="ghost" size="icon-xs" type="button" aria-label="Batalkan label baru" @click="resetForm">
+                        <X />
+                    </Button>
+                </div>
+
+                <button
+                    v-else
+                    type="button"
+                    class="flex w-full items-center gap-1.5 px-3 py-2.5 text-left text-xs font-semibold tracking-wide text-primary uppercase hover:bg-muted/60"
+                    @click="startCreate">
+                    <Plus class="size-3.5" />
+                    Label baru
+                </button>
+            </div>
+
+            <DialogFooter class="border-t px-4 py-3">
+                <Button variant="outline" size="sm" type="button" @click="close">Selesai</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+</template>
