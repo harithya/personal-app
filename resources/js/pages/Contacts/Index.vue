@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/vue3';
 import { Check, ListFilter, RotateCcw, Settings2 } from '@lucide/vue';
 import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhTrash, PhUsersThree } from '@phosphor-icons/vue';
 import AppShell from '@/components/AppShell.vue';
+import ComingSoon from '@/components/ComingSoon.vue';
 import ContactDetail from '@/components/contacts/ContactDetail.vue';
 import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
 import ContactLabelDialog from '@/components/contacts/ContactLabelDialog.vue';
@@ -288,7 +289,7 @@ function lastContact(value: string | null): string {
     <Head title="Kontak" />
 
     <AppShell title="Kontak" :padded="false" full-height>
-        <div class="flex min-h-0 flex-1">
+        <div class="relative flex min-h-0 flex-1">
             <aside :class="cn('flex min-h-0 w-full flex-col border-r lg:w-[45rem]', detailOpen && 'hidden lg:flex')">
                 <div class="border-b px-3 py-3">
                     <div class="flex items-center gap-1.5">
@@ -462,6 +463,8 @@ function lastContact(value: string | null): string {
                     </Empty>
                 </div>
             </section>
+
+            <ComingSoon title="Kontak segera hadir" description="Kelola kontak, label, dan catatan langsung dari sini. Fitur ini sedang disiapkan." />
         </div>
 
         <ContactLabelDialog v-model:open="labelDialogOpen" :labels="labels" @update:labels="applyLabels" />
