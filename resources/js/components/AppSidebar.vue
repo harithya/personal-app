@@ -160,7 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
             <div class="relative mt-1 group-data-[collapsible=icon]:hidden">
                 <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 z-10 -translate-y-1/2 text-muted-foreground" weight="duotone" :size="18" />
-                <SidebarInput class="h-10 cursor-pointer pl-9 text-sm" placeholder="Search" readonly @click="searchOpen = true" @focus="searchOpen = true" />
+                <SidebarInput class="h-10 cursor-pointer pl-9 text-sm" placeholder="Search" readonly @click="searchOpen = true" />
             </div>
         </SidebarHeader>
         <SidebarContent>
