@@ -15,15 +15,13 @@ class PasswordController extends Controller
 
     public function edit(): Response
     {
-        return Inertia::render('Settings/Index', [
-            'tab' => 'password',
-        ]);
+        return Inertia::render('Settings/Password');
     }
 
     public function update(UpdatePasswordRequest $request): RedirectResponse
     {
         $this->passwords->update($request->user(), $request->string('password')->toString());
 
-        return redirect()->route('settings.password')->with('status', 'password-updated');
+        return redirect()->route('app.settings.password')->with('status', 'password-updated');
     }
 }

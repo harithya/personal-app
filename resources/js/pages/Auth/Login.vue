@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import { store as login } from '@/actions/App/Http/Controllers/Auth/LoginController';
 import AuthHeader from '@/components/AuthHeader.vue';
 import AuthSplitLayout from '@/components/AuthSplitLayout.vue';
@@ -25,6 +25,8 @@ function handleComingSoon(): void {
 </script>
 
 <template>
+    <Head title="Masuk" />
+
     <AuthSplitLayout>
         <form @submit.prevent="submit">
             <FieldGroup class="gap-2">

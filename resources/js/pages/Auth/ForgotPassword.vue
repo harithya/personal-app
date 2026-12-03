@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
 import AuthHeader from '@/components/AuthHeader.vue';
 import AuthSplitLayout from '@/components/AuthSplitLayout.vue';
 import { Button } from '@/components/ui/button';
@@ -7,6 +8,8 @@ import { Input } from '@/components/ui/input';
 </script>
 
 <template>
+    <Head title="Lupa Kata Sandi" />
+
     <AuthSplitLayout>
         <FieldGroup class="gap-2">
             <AuthHeader title="Lupa kata sandi?" description="Masukkan email Anda untuk menerima tautan reset" />

@@ -4,9 +4,9 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Dashboard\DashboardController;
-use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\SettingsController;
 use App\Http\Controllers\WhatsApp\ChatArchiveController;
 use App\Http\Controllers\WhatsApp\ChatAvatarController;
 use App\Http\Controllers\WhatsApp\ChatBulkController;
@@ -45,17 +45,21 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/app/dashboard', [DashboardController::class, 'index'])->name('app.dashboard');
 
-    Route::redirect('/settings', '/settings/appearance')->name('settings');
+    Route::get('/app/settings', [SettingsController::class, 'index'])->name('app.settings');
 
-    Route::get('/settings/profile', [ProfileController::class, 'edit'])->name('settings.profile');
+    Route::get('/app/settings/quick-replies', [TemplateController::class, 'index'])->name('app.settings.quick-replies');
 
-    Route::patch('/settings/profile', [ProfileController::class, 'update'])->name('settings.profile.update');
+    Route::get('/app/settings/appearance', [SettingsController::class, 'appearance'])->name('app.settings.appearance');
 
-    Route::get('/settings/password', [PasswordController::class, 'edit'])->name('settings.password');
+    Route::get('/app/settings/notifications', [SettingsController::class, 'notifications'])->name('app.settings.notifications');
 
-    Route::put('/settings/password', [PasswordController::class, 'update'])->name('settings.password.update');
+    Route::get('/app/settings/profile', [ProfileController::class, 'edit'])->name('app.settings.profile');
 
-    Route::get('/settings/appearance', [AppearanceController::class, 'edit'])->name('settings.appearance');
+    Route::patch('/app/settings/profile', [ProfileController::class, 'update'])->name('app.settings.profile.update');
+
+    Route::get('/app/settings/password', [PasswordController::class, 'edit'])->name('app.settings.password');
+
+    Route::put('/app/settings/password', [PasswordController::class, 'update'])->name('app.settings.password.update');
 
     Route::get('/app/whatsapp/devices', [DeviceController::class, 'index'])->name('app.whatsapp.devices.index');
 

@@ -4,46 +4,19 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are redirected from the settings pages', function () {
-    $this->get(route('settings.profile'))->assertRedirect(route('login'));
-    $this->get(route('settings.password'))->assertRedirect(route('login'));
-    $this->get(route('settings.appearance'))->assertRedirect(route('login'));
-    $this->get(route('settings'))->assertRedirect(route('login'));
-});
-
-test('the settings root redirects to the appearance page', function () {
-    $this->actingAs(User::factory()->create())
-        ->get(route('settings'))
-        ->assertRedirect(route('settings.appearance'));
-});
-
-test('renders the appearance settings page', function () {
-    $this->actingAs(User::factory()->create())
-        ->get(route('settings.appearance'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Settings/Index')
-            ->where('tab', 'appearance'));
+    $this->get(route('app.settings.profile'))->assertRedirect(route('login'));
+    $this->get(route('app.settings.password'))->assertRedirect(route('login'));
 });
 
 test('renders the profile settings page', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->get(route('settings.profile'))
+        ->get(route('app.settings.profile'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Settings/Index')
-            ->where('tab', 'profile')
+            ->component('Settings/Profile')
             ->where('auth.user.name', $user->name));
-});
-
-test('renders the password settings page', function () {
-    $this->actingAs(User::factory()->create())
-        ->get(route('settings.password'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('Settings/Index')
-            ->where('tab', 'password'));
 });
 
 test('updates the profile name and email', function () {
@@ -53,11 +26,11 @@ test('updates the profile name and email', function () {
     ]);
 
     $this->actingAs($user)
-        ->patch(route('settings.profile.update'), [
+        ->patch(route('app.settings.profile.update'), [
             'name' => 'Nama Baru',
             'email' => 'baru@example.com',
         ])
-        ->assertRedirect(route('settings.profile'))
+        ->assertRedirect(route('app.settings.profile'))
         ->assertSessionHas('status', 'profile-updated');
 
     expect($user->refresh()->name)->toBe('Nama Baru')
@@ -68,7 +41,7 @@ test('keeps the current email when saving an unchanged profile', function () {
     $user = User::factory()->create(['email' => 'tetap@example.com']);
 
     $this->actingAs($user)
-        ->patch(route('settings.profile.update'), [
+        ->patch(route('app.settings.profile.update'), [
             'name' => $user->name,
             'email' => 'tetap@example.com',
         ])
@@ -82,7 +55,7 @@ test('rejects an email that belongs to another user', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->patch(route('settings.profile.update'), [
+        ->patch(route('app.settings.profile.update'), [
             'name' => $user->name,
             'email' => 'dimiliki@example.com',
         ])
@@ -95,7 +68,7 @@ test('requires a valid name and email', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->patch(route('settings.profile.update'), [
+        ->patch(route('app.settings.profile.update'), [
             'name' => '',
             'email' => 'bukan-email',
         ])

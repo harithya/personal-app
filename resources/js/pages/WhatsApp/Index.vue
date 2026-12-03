@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     Archive,
     ArchiveX,
@@ -59,6 +59,7 @@ import { sync as deviceSyncRoute, readAll as deviceReadAllRoute } from '@/routes
 import { media as messageMedia, star as messageStarRoute } from '@/routes/app/whatsapp/messages';
 import { chatFilterOptions, useChatFilter } from '@/composables/useChatFilter';
 import { useChatMessages, type ReplyTarget } from '@/composables/useChatMessages';
+import { useChatNotifications } from '@/composables/useChatNotifications';
 import { useChatPoll } from '@/composables/useChatPoll';
 import { useChatScroll } from '@/composables/useChatScroll';
 import { reloadDevices, useDeviceActions } from '@/composables/useDeviceActions';
@@ -78,6 +79,7 @@ const props = defineProps<{
     activeChat: WhatsAppChat | null;
     messages: WhatsAppMessage[];
     gatewayAvailable: boolean;
+    unreadTotal: number;
     labels: WhatsAppLabel[];
     templates: WhatsAppMessageTemplate[];
 }>();
@@ -115,6 +117,13 @@ watch(
     (value) => {
         chatList.value = value;
     },
+);
+
+const unreadTotal = ref(props.unreadTotal);
+
+useChatNotifications(
+    unreadTotal,
+    computed(() => props.device),
 );
 
 watch([() => props.activeChat?.id, () => props.messages], ([chatId, value]) => {
@@ -935,6 +944,7 @@ type ChatSyncPayload = {
 type DeviceSyncPayload = {
     chats: WhatsAppChat[];
     gateway_available: boolean;
+    unread_total: number;
 };
 
 function mergeMessages(incoming: WhatsAppMessage[]): void {
@@ -975,6 +985,7 @@ async function pollChatList(): Promise<void> {
 
     const payload = await http.get<DeviceSyncPayload>(deviceSyncRoute.url({ device: account.gowa_device_id }));
 
+    unreadTotal.value = payload.unread_total;
     mergeChatList(payload.chats);
 }
 
@@ -1029,6 +1040,7 @@ async function refreshFromGateway(): Promise<void> {
 
     const payload = await http.get<DeviceSyncPayload>(`${url}?messages=1`);
 
+    unreadTotal.value = payload.unread_total;
     mergeChatList(payload.chats);
 }
 
@@ -1061,6 +1073,8 @@ function onPaste(event: ClipboardEvent): void {
 </script>
 
 <template>
+    <Head title="WhatsApp" />
+
     <AppShell title="WhatsApp" :padded="false" full-height>
         <template #header>
             <Breadcrumb v-if="selectedAccount">

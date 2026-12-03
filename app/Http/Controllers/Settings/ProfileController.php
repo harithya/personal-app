@@ -15,9 +15,7 @@ class ProfileController extends Controller
 
     public function edit(): Response
     {
-        return Inertia::render('Settings/Index', [
-            'tab' => 'profile',
-        ]);
+        return Inertia::render('Settings/Profile');
     }
 
     public function update(UpdateProfileRequest $request): RedirectResponse
@@ -27,6 +25,6 @@ class ProfileController extends Controller
 
         $this->profiles->update($request->user(), $attributes);
 
-        return redirect()->route('settings.profile')->with('status', 'profile-updated');
+        return redirect()->route('app.settings.profile')->with('status', 'profile-updated');
     }
 }

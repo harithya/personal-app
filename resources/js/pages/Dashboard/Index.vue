@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
 import AppShell from '@/components/AppShell.vue';
 import { Button } from '@/components/ui/button';
 </script>
 
 <template>
+    <Head title="Dashboard" />
+
     <AppShell title="Dashboard" :padded="false">
         <div class="flex flex-1 items-center justify-center px-6 py-10">
             <div class="flex w-full max-w-xl flex-col items-center text-center">

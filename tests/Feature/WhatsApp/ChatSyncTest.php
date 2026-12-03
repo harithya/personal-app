@@ -549,3 +549,17 @@ test('device sync keeps polling when one chat fails to refresh', function () {
 
     expect($calls)->toBe(2);
 });
+
+test('device sync reports unread total across all devices', function () {
+    $first = WhatsAppDevice::factory()->create();
+    $second = WhatsAppDevice::factory()->create();
+
+    WhatsAppChat::factory()->for($first, 'device')->create(['unread_count' => 2]);
+    WhatsAppChat::factory()->for($second, 'device')->create(['unread_count' => 3]);
+
+    Http::fake();
+
+    $this->getJson(route('app.whatsapp.device.sync', ['device' => $first->gowa_device_id]))
+        ->assertOk()
+        ->assertJsonPath('unread_total', 5);
+});

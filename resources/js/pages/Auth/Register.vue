@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import { store as register } from '@/actions/App/Http/Controllers/Auth/RegisterController';
 import AuthHeader from '@/components/AuthHeader.vue';
 import AuthSplitLayout from '@/components/AuthSplitLayout.vue';
@@ -23,6 +23,8 @@ function submit(): void {
 </script>
 
 <template>
+    <Head title="Daftar" />
+
     <AuthSplitLayout>
         <form @submit.prevent="submit">
             <FieldGroup class="gap-2">

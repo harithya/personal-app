@@ -56,6 +56,7 @@ class WhatsAppController extends Controller
         return response()->json([
             'chats' => ChatResource::collection($sync['chats'])->resolve(),
             'gateway_available' => $sync['gateway_available'],
+            'unread_total' => $this->devices->totalUnread($request->user()),
         ]);
     }
 
@@ -174,6 +175,7 @@ class WhatsAppController extends Controller
             'activeChat' => $activeChat === null ? null : (new ChatResource($activeChat))->resolve(),
             'messages' => MessageResource::collection($messages)->resolve(),
             'gatewayAvailable' => $gatewayAvailable,
+            'unreadTotal' => $this->devices->totalUnread($request->user()),
             'labels' => LabelResource::collection($this->labels->all($request->user()))->resolve(),
             'templates' => MessageTemplateResource::collection($this->templates->all($request->user()))->resolve(),
         ]);

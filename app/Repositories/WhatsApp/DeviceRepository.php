@@ -29,6 +29,14 @@ class DeviceRepository
             ->first();
     }
 
+    public function totalUnread(User $user): int
+    {
+        return (int) WhatsAppDevice::query()
+            ->where('user_id', $user->id)
+            ->join('whatsapp_chats', 'whatsapp_chats.whatsapp_device_id', '=', 'whatsapp_devices.id')
+            ->sum('whatsapp_chats.unread_count');
+    }
+
     public function findByGowaId(string $gowaDeviceId): ?WhatsAppDevice
     {
         return WhatsAppDevice::query()
