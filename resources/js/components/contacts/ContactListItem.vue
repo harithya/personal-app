@@ -11,10 +11,12 @@ const props = withDefaults(
         contact: WhatsAppContact;
         initials: string;
         active?: boolean;
+        selectable?: boolean;
         selected?: boolean;
     }>(),
     {
         active: false,
+        selectable: false,
         selected: false,
     },
 );
@@ -36,18 +38,19 @@ function phoneLabel(phone: string | null): string {
         :aria-pressed="props.active"
         :class="
             cn(
-                'group grid cursor-pointer grid-cols-[1.5rem_2.25rem_minmax(0,1fr)_11rem_4rem_6.5rem] items-center gap-2.5 border-b px-2 py-2.5 transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                props.active && 'bg-muted',
+                'group grid cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                props.selectable ? 'grid-cols-[1.25rem_2.5rem_minmax(0,1fr)_11rem_4rem_6.5rem]' : 'grid-cols-[2.5rem_minmax(0,1fr)_11rem_4rem_6.5rem]',
+                (props.active || props.selected) && 'bg-muted',
             )
         "
         @click="emit('select')"
         @keydown.enter.prevent="emit('select')"
         @keydown.space.prevent="emit('select')">
-        <span class="flex items-center justify-center" @click.stop>
+        <span v-if="props.selectable" class="flex items-center justify-center" @click.stop>
             <Checkbox :model-value="props.selected" aria-label="Pilih kontak" @update:model-value="emit('toggle-selected')" />
         </span>
 
-        <Avatar class="size-9 shrink-0">
+        <Avatar class="size-10 shrink-0">
             <AvatarImage v-if="props.contact.avatar_url" :src="props.contact.avatar_url" alt="" />
             <AvatarFallback :class="cn('text-[11px] font-semibold text-white', avatarColor(String(props.contact.id)))">
                 {{ props.initials }}

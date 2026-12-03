@@ -2,13 +2,16 @@
 import { computed, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { Check, ListFilter, RotateCcw, Settings2 } from '@lucide/vue';
-import { PhMagnifyingGlass, PhUsersThree } from '@phosphor-icons/vue';
+import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhTrash, PhUsersThree } from '@phosphor-icons/vue';
 import AppShell from '@/components/AppShell.vue';
 import ContactDetail from '@/components/contacts/ContactDetail.vue';
+import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
 import ContactLabelDialog from '@/components/contacts/ContactLabelDialog.vue';
 import ContactListItem from '@/components/contacts/ContactListItem.vue';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -142,7 +145,12 @@ const activeStatus = ref<ContactStatus | 'all'>('all');
 const activeOrganization = ref<string | null>(null);
 const labelDialogOpen = ref(false);
 const selectedId = ref<number | null>(null);
+const selectMode = ref(false);
 const selectedIds = ref<Set<number>>(new Set());
+const editOpen = ref(false);
+const editTarget = ref<WhatsAppContact | null>(null);
+const deleteOpen = ref(false);
+const deleteTarget = ref<WhatsAppContact | null>(null);
 
 onMounted(() => {
     if (window.matchMedia('(min-width: 1024px)').matches) {
@@ -177,6 +185,8 @@ const activeFilterCount = computed(() => (activeStatus.value === 'all' ? 0 : 1) 
 
 const detailOpen = computed(() => selectedContact.value !== null);
 
+const allSelected = computed(() => filteredContacts.value.length > 0 && filteredContacts.value.every((contact) => selectedIds.value.has(contact.id)));
+
 function clearFilters(): void {
     activeStatus.value = 'all';
     activeOrganization.value = null;
@@ -191,7 +201,14 @@ function applyLabels(next: WhatsAppLabel[]): void {
     }));
 }
 
-const allSelected = computed(() => filteredContacts.value.length > 0 && filteredContacts.value.every((contact) => selectedIds.value.has(contact.id)));
+function selectContact(contact: WhatsAppContact): void {
+    selectedId.value = contact.id;
+}
+
+function startSelect(contact: WhatsAppContact): void {
+    selectMode.value = true;
+    selectedIds.value = new Set([...selectedIds.value, contact.id]);
+}
 
 function toggleSelected(contact: WhatsAppContact): void {
     const next = new Set(selectedIds.value);
@@ -205,6 +222,11 @@ function toggleSelected(contact: WhatsAppContact): void {
     selectedIds.value = next;
 }
 
+function cancelSelection(): void {
+    selectMode.value = false;
+    selectedIds.value = new Set();
+}
+
 function toggleAll(): void {
     const next = new Set(selectedIds.value);
 
@@ -215,10 +237,42 @@ function toggleAll(): void {
     }
 
     selectedIds.value = next;
+    selectMode.value = next.size > 0;
 }
 
-function selectContact(contact: WhatsAppContact): void {
-    selectedId.value = contact.id;
+function openEdit(contact: WhatsAppContact): void {
+    editTarget.value = contact;
+    editOpen.value = true;
+}
+
+function saveContact(updated: WhatsAppContact): void {
+    contacts.value = contacts.value.map((contact) => (contact.id === updated.id ? updated : contact));
+}
+
+function openDelete(contact: WhatsAppContact): void {
+    deleteTarget.value = contact;
+    deleteOpen.value = true;
+}
+
+function confirmDelete(): void {
+    if (deleteTarget.value === null) {
+        return;
+    }
+
+    const removedId = deleteTarget.value.id;
+
+    contacts.value = contacts.value.filter((contact) => contact.id !== removedId);
+
+    if (selectedId.value === removedId) {
+        selectedId.value = null;
+    }
+
+    const next = new Set(selectedIds.value);
+    next.delete(removedId);
+    selectedIds.value = next;
+
+    deleteOpen.value = false;
+    deleteTarget.value = null;
 }
 
 function closeDetail(): void {
@@ -334,24 +388,47 @@ function lastContact(value: string | null): string {
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between border-b px-3 py-2">
+                <div v-if="selectMode" class="flex items-center justify-between gap-2 px-3 py-2">
                     <div class="flex items-center gap-2">
                         <Checkbox :model-value="allSelected" aria-label="Pilih semua kontak" @update:model-value="toggleAll" />
-                        <span class="text-xs text-muted-foreground">Pilih semua</span>
+                        <button type="button" class="text-xs text-muted-foreground" @click="toggleAll">Pilih semua</button>
                     </div>
-                    <span class="text-[10px] text-muted-foreground">{{ selectedIds.size > 0 ? `${selectedIds.size} dipilih` : `${filteredContacts.length} kontak` }}</span>
+
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-muted-foreground">{{ selectedIds.size }} dipilih</span>
+                        <Button variant="ghost" size="sm" type="button" class="h-7 px-2 text-xs" @click="cancelSelection">Batal</Button>
+                    </div>
                 </div>
 
-                <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto">
-                    <ContactListItem
-                        v-for="contact in filteredContacts"
-                        :key="contact.id"
-                        :contact="contact"
-                        :initials="format.initials(contact.name)"
-                        :active="contact.id === selectedId"
-                        :selected="selectedIds.has(contact.id)"
-                        @select="selectContact(contact)"
-                        @toggle-selected="toggleSelected(contact)" />
+                <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-1">
+                    <ContextMenu v-for="contact in filteredContacts" :key="contact.id">
+                        <ContextMenuTrigger as-child>
+                            <ContactListItem
+                                :contact="contact"
+                                :initials="format.initials(contact.name)"
+                                :active="contact.id === selectedId"
+                                :selectable="selectMode"
+                                :selected="selectedIds.has(contact.id)"
+                                @select="selectContact(contact)"
+                                @toggle-selected="toggleSelected(contact)" />
+                        </ContextMenuTrigger>
+
+                        <ContextMenuContent class="w-48 rounded-xl">
+                            <ContextMenuItem class="gap-2" @select="startSelect(contact)">
+                                <PhCheckSquare weight="duotone" :size="16" />
+                                <span class="flex-1">Pilih Kontak</span>
+                            </ContextMenuItem>
+                            <ContextMenuItem class="gap-2" @select="openEdit(contact)">
+                                <PhPencilSimple weight="duotone" :size="16" />
+                                <span class="flex-1">Edit Kontak</span>
+                            </ContextMenuItem>
+                            <ContextMenuSeparator />
+                            <ContextMenuItem variant="destructive" class="gap-2" @select="openDelete(contact)">
+                                <PhTrash weight="duotone" :size="16" />
+                                <span class="flex-1">Hapus Kontak</span>
+                            </ContextMenuItem>
+                        </ContextMenuContent>
+                    </ContextMenu>
 
                     <Empty v-if="filteredContacts.length === 0" class="border-0 p-8">
                         <EmptyHeader>
@@ -388,5 +465,22 @@ function lastContact(value: string | null): string {
         </div>
 
         <ContactLabelDialog v-model:open="labelDialogOpen" :labels="labels" @update:labels="applyLabels" />
+
+        <ContactEditDialog v-model:open="editOpen" :contact="editTarget" @save="saveContact" />
+
+        <AlertDialog v-model:open="deleteOpen">
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Hapus kontak?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Kontak <span class="font-medium text-foreground">{{ deleteTarget?.name }}</span> akan dihapus dari daftar. Tindakan ini tidak bisa dibatalkan.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                    <AlertDialogAction class="text-destructive-foreground bg-destructive hover:bg-destructive/90" @click="confirmDelete">Hapus</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </AppShell>
 </template>
