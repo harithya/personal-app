@@ -2,7 +2,7 @@
 import type { Component } from 'vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { PhAddressBook, PhBell, PhCaretUpDown, PhChatCircleDots, PhGear, PhHouseLine, PhLightning, PhLockKey, PhMagnifyingGlass, PhPaintBrush, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
+import { PhBell, PhCaretUpDown, PhChatCircleDots, PhGear, PhHouseLine, PhLightning, PhLockKey, PhMagnifyingGlass, PhPaintBrush, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -100,7 +100,6 @@ const groups: NavGroup[] = [
         items: [
             { title: 'Dashboard', url: '/app/dashboard', icon: PhHouseLine },
             { title: 'WhatsApp', url: '/app/whatsapp', icon: PhChatCircleDots },
-            { title: 'Kontak', url: '/app/contacts', icon: PhAddressBook },
             { title: 'Setting', url: '/app/settings', icon: PhGear },
         ],
     },
@@ -118,7 +117,6 @@ interface CommandEntry {
 const commandItems: CommandEntry[] = [
     { title: 'Dashboard', url: '/app/dashboard', icon: PhHouseLine },
     { title: 'WhatsApp', url: '/app/whatsapp', icon: PhChatCircleDots },
-    { title: 'Kontak', url: '/app/contacts', icon: PhAddressBook },
     { title: 'Setting', url: '/app/settings', icon: PhGear },
     { title: 'Profil', url: '/app/settings/profile', icon: PhUserCircle },
     { title: 'Kata Sandi', url: '/app/settings/password', icon: PhLockKey },
