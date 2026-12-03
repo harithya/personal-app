@@ -235,7 +235,7 @@ function lastContact(value: string | null): string {
 
     <AppShell title="Kontak" :padded="false" full-height>
         <div class="flex min-h-0 flex-1">
-            <aside :class="cn('flex min-h-0 w-full flex-col border-r lg:w-[30rem]', detailOpen && 'hidden lg:flex')">
+            <aside :class="cn('flex min-h-0 w-full flex-col border-r lg:w-[45rem]', detailOpen && 'hidden lg:flex')">
                 <div class="border-b px-3 py-3">
                     <div class="flex items-center gap-1.5">
                         <div class="relative min-w-0 flex-1">

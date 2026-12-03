@@ -36,14 +36,14 @@ function phoneLabel(phone: string | null): string {
         :aria-pressed="props.active"
         :class="
             cn(
-                'group flex cursor-pointer items-center gap-2.5 border-b px-2 py-2.5 transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                'group grid cursor-pointer grid-cols-[1.5rem_2.25rem_minmax(0,1fr)_11rem_4rem_6.5rem] items-center gap-2.5 border-b px-2 py-2.5 transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                 props.active && 'bg-muted',
             )
         "
         @click="emit('select')"
         @keydown.enter.prevent="emit('select')"
         @keydown.space.prevent="emit('select')">
-        <span class="flex size-6 shrink-0 items-center justify-center" @click.stop>
+        <span class="flex items-center justify-center" @click.stop>
             <Checkbox :model-value="props.selected" aria-label="Pilih kontak" @update:model-value="emit('toggle-selected')" />
         </span>
 
@@ -54,12 +54,12 @@ function phoneLabel(phone: string | null): string {
             </AvatarFallback>
         </Avatar>
 
-        <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-medium">{{ props.contact.name }}</p>
-        </div>
+        <p class="min-w-0 truncate text-sm font-medium">{{ props.contact.name }}</p>
 
-        <span class="w-32 shrink-0 truncate text-right text-xs text-muted-foreground tabular-nums">{{ phoneLabel(props.contact.phone) }}</span>
+        <span class="min-w-0 truncate text-left text-xs text-muted-foreground tabular-nums">{{ phoneLabel(props.contact.phone) }}</span>
 
-        <ContactStatusBadge :status="props.contact.status" class="h-5 shrink-0 px-2 text-[10px]" />
+        <span aria-hidden="true" />
+
+        <ContactStatusBadge :status="props.contact.status" class="h-5 max-w-full shrink-0 justify-self-end truncate px-2 text-[10px]" />
     </div>
 </template>
