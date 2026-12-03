@@ -24,11 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
 
-        $middleware->web(prepend: [
-            ForceTailscaleHttps::class,
-        ]);
-
         $middleware->web(append: [
+            ForceTailscaleHttps::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

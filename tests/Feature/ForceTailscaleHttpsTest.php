@@ -25,3 +25,11 @@ it('leaves other hosts untouched', function () {
     expect($request->isSecure())->toBeFalse()
         ->and(URL::to('/app/dashboard'))->toStartWith('http://');
 });
+
+it('rewrites a stale http intended url', function () {
+    $this->withSession(['url.intended' => 'http://vm-0-12-ubuntu.taila621e3.ts.net:8443/app/dashboard'])
+        ->get('http://vm-0-12-ubuntu.taila621e3.ts.net:8443/login')
+        ->assertOk();
+
+    expect(session('url.intended'))->toBe('https://vm-0-12-ubuntu.taila621e3.ts.net:8443/app/dashboard');
+});

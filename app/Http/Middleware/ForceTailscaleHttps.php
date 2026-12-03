@@ -20,6 +20,15 @@ class ForceTailscaleHttps
         if (str_ends_with($request->getHost(), '.ts.net')) {
             URL::forceScheme('https');
             $request->server->set('HTTPS', 'on');
+
+            // A previous request may have stored the redirect target while the
+            // app still generated http URLs. Rewrite it so login does not send
+            // the browser to a blocked mixed-content endpoint.
+            $intended = $request->hasSession() ? $request->session()->get('url.intended') : null;
+
+            if (is_string($intended) && str_starts_with($intended, 'http://')) {
+                $request->session()->put('url.intended', 'https://'.substr($intended, 7));
+            }
         }
 
         return $next($request);
