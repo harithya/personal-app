@@ -258,3 +258,25 @@ test('marking a chat read points at the newest message by time, not by id', func
 
     expect($chat->refresh()->last_read_message_id)->toBe($newest->id);
 });
+
+test('archived chats do not count toward notification unread', function () {
+    $device = WhatsAppDevice::factory()->create();
+
+    WhatsAppChat::factory()->for($device, 'device')->create(['unread_count' => 2]);
+    WhatsAppChat::factory()->for($device, 'device')->create([
+        'unread_count' => 5,
+        'archived_at' => now(),
+    ]);
+
+    Http::fake();
+
+    $this->getJson(route('app.whatsapp.device.sync', ['device' => $device->gowa_device_id]))
+        ->assertOk()
+        ->assertJsonPath('unread_total', 2);
+
+    $this->get(route('app.whatsapp'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('unreadTotal', 2)
+            ->where('devices.0.unread_count', 7));
+});

@@ -34,6 +34,7 @@ class DeviceRepository
         return (int) WhatsAppDevice::query()
             ->where('user_id', $user->id)
             ->join('whatsapp_chats', 'whatsapp_chats.whatsapp_device_id', '=', 'whatsapp_devices.id')
+            ->whereNull('whatsapp_chats.archived_at')
             ->sum('whatsapp_chats.unread_count');
     }
 
