@@ -25,11 +25,15 @@ export function useChatNotifications(
                 : appName();
     }
 
+    function resumeAudio(): void {
+        if (audioContext !== null && audioContext.state === 'suspended') {
+            void audioContext.resume();
+        }
+    }
+
     function unlockAudio(): void {
         if (audioContext !== null) {
-            if (audioContext.state === 'suspended') {
-                void audioContext.resume();
-            }
+            resumeAudio();
 
             return;
         }
@@ -41,10 +45,7 @@ export function useChatNotifications(
         }
 
         audioContext = new Audio();
-
-        if (audioContext.state === 'suspended') {
-            void audioContext.resume();
-        }
+        resumeAudio();
     }
 
     function playBeep(): void {
@@ -78,7 +79,7 @@ export function useChatNotifications(
         });
     }
 
-    function showDesktopNotification(count: number): void {
+    async function showDesktopNotification(count: number): Promise<void> {
         if (!notificationSettings.value.desktop || !document.hidden) {
             return;
         }
@@ -90,13 +91,34 @@ export function useChatNotifications(
             return;
         }
 
+        const title = 'Pesan baru';
+        const body =
+            count === 1
+                ? 'Ada 1 pesan baru di WhatsApp.'
+                : `Ada ${count} pesan baru di WhatsApp.`;
+
         try {
-            const notification = new Notification('Pesan baru', {
-                body:
-                    count === 1
-                        ? 'Ada 1 pesan baru di WhatsApp.'
-                        : `Ada ${count} pesan baru di WhatsApp.`,
+            if ('serviceWorker' in navigator) {
+                const registration =
+                    await navigator.serviceWorker.getRegistration();
+
+                if (registration !== undefined) {
+                    await registration.showNotification(title, {
+                        body,
+                        tag: 'whatsapp-unread',
+                        icon: '/icons/icon-192.png',
+                        badge: '/icons/icon-192.png',
+                        data: { url: '/app/whatsapp' },
+                    });
+
+                    return;
+                }
+            }
+
+            const notification = new Notification(title, {
+                body,
                 tag: 'whatsapp-unread',
+                icon: '/icons/icon-192.png',
             });
 
             notification.onclick = (): void => {
@@ -129,7 +151,7 @@ export function useChatNotifications(
 
             if (count > previous && Date.now() >= suppressUntil) {
                 playBeep();
-                showDesktopNotification(count);
+                void showDesktopNotification(count);
             }
 
             previous = count;
@@ -139,7 +161,7 @@ export function useChatNotifications(
 
     function onVisibilityChange(): void {
         if (!document.hidden) {
-            unlockAudio();
+            resumeAudio();
         }
     }
 

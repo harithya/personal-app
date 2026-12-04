@@ -1044,9 +1044,9 @@ async function refreshFromGateway(): Promise<void> {
     mergeChatList(payload.chats);
 }
 
-useChatPoll(pollChatList, 4000, { immediate: true });
+useChatPoll(pollChatList, 4000, { immediate: true, runWhenHidden: true });
 useChatPoll(pollChatMessages, 4000, { immediate: true });
-useChatPoll(refreshFromGateway, 12000);
+useChatPoll(refreshFromGateway, 12000, { runWhenHidden: true });
 
 function pickFile(): void {
     fileInput.value?.click();

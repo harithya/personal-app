@@ -3,19 +3,21 @@ import { onBeforeUnmount, onMounted } from 'vue';
 type ChatPollOptions = {
     /** Run one tick right after mount instead of waiting a full interval. */
     immediate?: boolean;
+    /** Keep polling while the tab is hidden (needed for unread alerts). */
+    runWhenHidden?: boolean;
 };
 
 export function useChatPoll(
     callback: (tick: number) => Promise<void> | void,
     interval = 4000,
-    { immediate = false }: ChatPollOptions = {},
+    { immediate = false, runWhenHidden = false }: ChatPollOptions = {},
 ) {
     let timer: number | null = null;
     let busy = false;
     let count = 0;
 
     async function tick(): Promise<void> {
-        if (document.hidden || busy) {
+        if ((document.hidden && !runWhenHidden) || busy) {
             return;
         }
 

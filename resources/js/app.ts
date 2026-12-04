@@ -19,6 +19,14 @@ const appName = resolveAppName();
 
 initializeAppearance();
 
+if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', () => {
+        void navigator.serviceWorker.register('/sw.js').catch(() => {
+            // PWA features degrade gracefully when registration fails.
+        });
+    });
+}
+
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     withApp: (app) => {
