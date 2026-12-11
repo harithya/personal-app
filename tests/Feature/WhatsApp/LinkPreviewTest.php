@@ -56,3 +56,31 @@ test('requires an http url', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('url');
 });
+
+test('does not fetch private or loopback ipv6 addresses', function (string $url) {
+    Http::fake();
+
+    $this->getJson(route('app.whatsapp.link-preview', ['url' => $url]))
+        ->assertOk()
+        ->assertJsonPath('preview', null);
+
+    Http::assertNothingSent();
+})->with([
+    'loopback' => ['http://[::1]/rahasia'],
+    'link-local' => ['http://[fe80::1]/rahasia'],
+    'unique-local' => ['http://[fc00::1]/rahasia'],
+]);
+
+test('rejects link preview responses exceeding the size limit', function () {
+    $oversizedBody = '<html><head><meta property="og:title" content="Judul" /></head><body>'
+        .str_repeat('a', 2_100_000)
+        .'</body></html>';
+
+    Http::fake([
+        'https://93.184.216.34/*' => Http::response($oversizedBody, 200, ['Content-Type' => 'text/html']),
+    ]);
+
+    $this->getJson(route('app.whatsapp.link-preview', ['url' => 'https://93.184.216.34/besar']))
+        ->assertOk()
+        ->assertJsonPath('preview', null);
+});

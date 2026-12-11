@@ -11,6 +11,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MessageMediaController extends Controller
 {
+    /**
+     * Executable or active document types must never render inline.
+     *
+     * @var array<int, string>
+     */
+    private const UNSAFE_INLINE_TYPES = [
+        'image/svg+xml',
+        'text/html',
+        'application/xhtml+xml',
+    ];
+
     public function __construct(
         private readonly ChatService $chats,
         private readonly MessageService $messages,
@@ -29,12 +40,16 @@ class MessageMediaController extends Controller
             abort(404, 'Media tidak tersedia.');
         }
 
+        $mimeType = strtolower(trim(explode(';', $media['content_type'])[0]));
+        $inline = $media['inline'] && ! in_array($mimeType, self::UNSAFE_INLINE_TYPES, true);
+
         return response($media['content'])
             ->header('Content-Type', $media['content_type'])
             ->header(
                 'Content-Disposition',
-                ($media['inline'] ? 'inline' : 'attachment').'; filename="'.$media['filename'].'"',
+                ($inline ? 'inline' : 'attachment').'; filename="'.$media['filename'].'"',
             )
+            ->header('X-Content-Type-Options', 'nosniff')
             ->header('Cache-Control', 'private, max-age=86400');
     }
 }

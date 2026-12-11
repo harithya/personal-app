@@ -18,13 +18,9 @@ class MessageRepository
     /**
      * @return Collection<int, WhatsAppMessage>
      */
-    public function forChat(WhatsAppChat $chat): Collection
+    public function forChat(WhatsAppChat $chat, int $limit = 150): Collection
     {
-        return WhatsAppMessage::query()
-            ->where('whatsapp_chat_id', $chat->id)
-            ->orderBy('sent_at')
-            ->orderBy('id')
-            ->get();
+        return $this->recentForChat($chat, $limit);
     }
 
     /**

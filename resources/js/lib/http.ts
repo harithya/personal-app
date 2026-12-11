@@ -31,6 +31,37 @@ function xsrfToken(): string | null {
     return match ? decodeURIComponent(match[1]) : null;
 }
 
+function defaultErrorMessage(status: number): string {
+    switch (status) {
+        case 413:
+            return 'Ukuran file melebihi batas server.';
+        case 419:
+            return 'Sesi kedaluwarsa. Muat ulang halaman.';
+        case 502:
+        case 503:
+        case 504:
+            return 'Server tidak merespons. Coba lagi nanti.';
+        default:
+            return 'Permintaan gagal diproses.';
+    }
+}
+
+function parseJson(text: string): Record<string, unknown> {
+    if (text.trim() === '') {
+        return {};
+    }
+
+    try {
+        const parsed: unknown = JSON.parse(text);
+
+        return typeof parsed === 'object' && parsed !== null
+            ? (parsed as Record<string, unknown>)
+            : {};
+    } catch {
+        return {};
+    }
+}
+
 export async function request<T>(
     method: HttpMethod,
     url: string,
@@ -72,13 +103,13 @@ export async function request<T>(
     }
 
     const text = await response.text();
-    const payload = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    const payload = parseJson(text);
 
     if (!response.ok) {
         const message =
-            typeof payload.message === 'string'
+            typeof payload.message === 'string' && payload.message.trim() !== ''
                 ? payload.message
-                : 'Permintaan gagal diproses.';
+                : defaultErrorMessage(response.status);
 
         throw new HttpError(
             response.status,

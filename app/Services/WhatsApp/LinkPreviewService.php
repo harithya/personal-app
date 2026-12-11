@@ -3,6 +3,7 @@
 namespace App\Services\WhatsApp;
 
 use DOMDocument;
+use DOMElement;
 use DOMXPath;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -53,6 +54,7 @@ class LinkPreviewService
                         'User-Agent' => 'Mozilla/5.0 (compatible; PersonalAppLinkPreview/1.0)',
                         'Accept' => 'text/html,application/xhtml+xml',
                     ])
+                    ->withOptions(['stream' => true])
                     ->withoutRedirecting()
                     ->get($current);
             } catch (\Throwable) {
@@ -61,6 +63,7 @@ class LinkPreviewService
 
             if ($response->redirect()) {
                 $location = $response->header('Location');
+                $response->toPsrResponse()->getBody()->close();
 
                 if ($location === '') {
                     return null;
@@ -71,27 +74,62 @@ class LinkPreviewService
                 continue;
             }
 
-            if (! $response->successful() || $this->isTooLarge($response)) {
+            if (! $response->successful()) {
+                $response->toPsrResponse()->getBody()->close();
+
                 return null;
             }
 
             $contentType = strtolower($response->header('Content-Type'));
 
             if ($contentType !== '' && ! str_contains($contentType, 'text/html') && ! str_contains($contentType, 'application/xhtml')) {
+                $response->toPsrResponse()->getBody()->close();
+
                 return null;
             }
 
-            return $this->parse($response->body(), $current);
+            $html = $this->readBoundedBody($response);
+
+            if ($html === null) {
+                return null;
+            }
+
+            return $this->parse($html, $current);
         }
 
         return null;
     }
 
-    private function isTooLarge(Response $response): bool
+    private function readBoundedBody(Response $response): ?string
     {
         $length = (int) $response->header('Content-Length');
+        $stream = $response->toPsrResponse()->getBody();
 
-        return $length > self::MAX_BYTES || strlen($response->body()) > self::MAX_BYTES;
+        try {
+            if ($length > self::MAX_BYTES) {
+                return null;
+            }
+
+            $buffer = '';
+
+            while (! $stream->eof()) {
+                $chunk = $stream->read(65536);
+
+                if ($chunk === '') {
+                    break;
+                }
+
+                $buffer .= $chunk;
+
+                if (strlen($buffer) > self::MAX_BYTES) {
+                    return null;
+                }
+            }
+
+            return $buffer;
+        } finally {
+            $stream->close();
+        }
     }
 
     /**
@@ -113,6 +151,10 @@ class LinkPreviewService
         $meta = [];
 
         foreach ($xpath->query('//meta[@content]') ?: [] as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+
             $key = strtolower($node->getAttribute('property') ?: $node->getAttribute('name'));
             $content = trim($node->getAttribute('content'));
 
@@ -150,7 +192,13 @@ class LinkPreviewService
             return null;
         }
 
-        $title = trim($nodes->item(0)?->textContent ?? '');
+        $node = $nodes->item(0);
+
+        if (! $node instanceof DOMElement) {
+            return null;
+        }
+
+        $title = trim($node->textContent);
 
         return $title !== '' ? $this->decode($title) : null;
     }
@@ -213,9 +261,7 @@ class LinkPreviewService
             return false;
         }
 
-        $addresses = filter_var($host, FILTER_VALIDATE_IP) !== false
-            ? [$host]
-            : (gethostbynamel($host) ?: []);
+        $addresses = $this->resolveHostAddresses($host);
 
         if ($addresses === []) {
             return false;
@@ -228,5 +274,30 @@ class LinkPreviewService
         }
 
         return true;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function resolveHostAddresses(string $host): array
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return [$host];
+        }
+
+        $addresses = gethostbynamel($host) ?: [];
+        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+
+        if (is_array($records)) {
+            foreach ($records as $record) {
+                foreach (['ip', 'ipv6'] as $key) {
+                    if (isset($record[$key]) && is_string($record[$key]) && $record[$key] !== '') {
+                        $addresses[] = $record[$key];
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($addresses));
     }
 }

@@ -59,6 +59,7 @@ test('streams image media inline', function () {
         ->assertOk()
         ->assertHeader('Content-Type', 'image/jpeg')
         ->assertHeader('Content-Disposition', 'inline; filename="photo.jpg"')
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertSee('fake-media-bytes');
 
     Http::assertSent(fn ($request): bool => str_contains($request->url(), '/message/'.$message->gowa_message_id.'/download')
@@ -151,4 +152,15 @@ test('stores media metadata while syncing messages', function () {
     expect($message->type)->toBe('document')
         ->and($message->media_filename)->toBe('faktur.pdf')
         ->and($message->media_size)->toBe(4096);
+});
+
+test('serves svg images as attachments with nosniff', function () {
+    $message = mediaMessage('image', 'vector.svg');
+    fakeMediaGateway('vector.svg', 'image/svg+xml; charset=utf-8');
+
+    $this->get(mediaRouteFor($message))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+        ->assertHeader('Content-Disposition', 'attachment; filename="vector.svg"')
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
 });

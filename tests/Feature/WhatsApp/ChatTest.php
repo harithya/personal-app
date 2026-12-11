@@ -198,3 +198,30 @@ test('serves stored messages without calling gowa', function () {
 
     Http::assertNothingSent();
 });
+
+test('caps initial chat history to the newest 150 messages', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628123456789@s.whatsapp.net',
+        'messages_synced_at' => now(),
+    ]);
+
+    foreach (range(1, 160) as $index) {
+        WhatsAppMessage::factory()->for($chat, 'chat')->create([
+            'body' => 'Pesan '.$index,
+            'sent_at' => now()->subMinutes(160 - $index),
+        ]);
+    }
+
+    Http::fake();
+
+    $this->get(route('app.whatsapp.chat', [
+        'device' => $device->gowa_device_id,
+        'chat' => $chat->jid,
+    ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('messages', 150)
+            ->where('messages.0.body', 'Pesan 11')
+            ->where('messages.149.body', 'Pesan 160'));
+});
