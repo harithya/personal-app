@@ -1,8 +1,4 @@
-<script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
-import { http } from '@/lib/http';
-import { linkPreview as linkPreviewRoute } from '@/routes/app/whatsapp';
-
+<script lang="ts">
 type Preview = {
     url: string;
     title: string | null;
@@ -10,6 +6,14 @@ type Preview = {
     image: string | null;
     site: string | null;
 };
+
+const cache = new Map<string, Preview | null>();
+</script>
+
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue';
+import { http } from '@/lib/http';
+import { linkPreview as linkPreviewRoute } from '@/routes/app/whatsapp';
 
 const props = withDefaults(
     defineProps<{
@@ -21,7 +25,6 @@ const props = withDefaults(
     },
 );
 
-const cache = new Map<string, Preview | null>();
 const preview = ref<Preview | null>(null);
 const imageFailed = ref(false);
 let requested = '';
@@ -48,7 +51,10 @@ async function load(): Promise<void> {
         const response = await http.get<{ preview: Preview | null }>(linkPreviewRoute.url({ query: { url } }));
 
         cache.set(url, response.preview);
-        preview.value = response.preview;
+
+        if (props.url === url) {
+            preview.value = response.preview;
+        }
     } catch {
         cache.set(url, null);
     }

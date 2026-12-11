@@ -20,8 +20,6 @@ const props = withDefaults(
     },
 );
 
-const pattern = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
-
 function trimTrailing(value: string): string {
     let url = value;
 
@@ -43,9 +41,8 @@ function hrefFor(value: string): string {
 const parts = computed<Part[]>(() => {
     const text = props.text;
     const result: Part[] = [];
+    const pattern = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
     let lastIndex = 0;
-
-    pattern.lastIndex = 0;
 
     for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
         const url = trimTrailing(match[0]);

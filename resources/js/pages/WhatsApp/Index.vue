@@ -507,12 +507,19 @@ watch(
     () => {
         chatMessagesAbort?.abort();
         chatMessagesAbort = null;
+        failedMedia.value.clear();
         chatInfoOpen.value = false;
         replyingTo.value = null;
         closeMessageSearch();
         resetChatInfo();
     },
 );
+
+watch(gatewayAvailable, (available, wasAvailable) => {
+    if (available && !wasAvailable) {
+        failedMedia.value.clear();
+    }
+});
 
 watch(
     () => props.messages.length,
@@ -957,11 +964,31 @@ watch(messageSearchOpen, (open) => {
 });
 
 function hasOpenOverlay(): boolean {
-    return attachmentOpen.value || chatInfoOpen.value || lightboxOpen.value || pairingOpen.value || pendingDelete.value !== null || emojiOpen.value;
+    if (
+        attachmentOpen.value ||
+        chatInfoOpen.value ||
+        lightboxOpen.value ||
+        pairingOpen.value ||
+        pendingDelete.value !== null ||
+        editingDevice.value !== null ||
+        emojiOpen.value ||
+        starredOpen.value ||
+        labelDialogOpen.value ||
+        bulkLabelOpen.value ||
+        templateMenuOpen.value
+    ) {
+        return true;
+    }
+
+    return (
+        document.querySelector(
+            '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-slot="popover-content"][data-state="open"]',
+        ) !== null
+    );
 }
 
 function onWindowKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') {
+    if (event.key !== 'Escape' || event.defaultPrevented) {
         return;
     }
 
@@ -976,6 +1003,13 @@ function onWindowKeydown(event: KeyboardEvent): void {
         return;
     }
 
+    if (replyingTo.value !== null) {
+        event.preventDefault();
+        cancelReply();
+
+        return;
+    }
+
     const account = selectedAccount.value;
 
     if (selectedChat.value === null || account === null) {
@@ -987,11 +1021,11 @@ function onWindowKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
-    window.addEventListener('keydown', onWindowKeydown, true);
+    window.addEventListener('keydown', onWindowKeydown);
     focusComposer();
 });
 onBeforeUnmount(() => {
-    window.removeEventListener('keydown', onWindowKeydown, true);
+    window.removeEventListener('keydown', onWindowKeydown);
     abortChatPolls();
     deviceListAbort?.abort();
     deviceListAbort = null;
@@ -1341,14 +1375,25 @@ function onFileSelected(event: Event): void {
 }
 
 function onPaste(event: ClipboardEvent): void {
-    const files = Array.from(event.clipboardData?.files ?? []);
+    if (!isConnected.value) {
+        return;
+    }
 
-    if (files.length === 0) {
+    const directFiles = Array.from(event.clipboardData?.files ?? []);
+    const itemFiles =
+        directFiles.length > 0
+            ? directFiles
+            : Array.from(event.clipboardData?.items ?? [])
+                  .filter((item) => item.kind === 'file')
+                  .map((item) => item.getAsFile())
+                  .filter((file): file is File => file !== null);
+
+    if (itemFiles.length === 0) {
         return;
     }
 
     event.preventDefault();
-    queueAttachments(files);
+    queueAttachments(itemFiles);
 }
 </script>
 
@@ -1509,7 +1554,7 @@ function onPaste(event: ClipboardEvent): void {
         </div>
 
         <div v-else class="flex h-full min-h-0">
-            <aside class="flex w-full min-w-0 flex-col border-r md:w-80 md:shrink-0">
+            <aside :class="['w-full min-w-0 flex-col border-r md:flex md:w-80 md:shrink-0', selectedChat ? 'hidden' : 'flex']">
                 <div class="flex h-14 shrink-0 items-center gap-1 border-b px-2">
                     <template v-if="selectingChats">
                         <Tooltip>
@@ -1669,8 +1714,18 @@ function onPaste(event: ClipboardEvent): void {
                 </ScrollArea>
             </aside>
 
-            <section v-if="selectedChat" class="hidden min-w-0 flex-1 flex-col md:flex">
+            <section v-if="selectedChat" class="flex min-w-0 flex-1 flex-col">
                 <div class="flex h-14 shrink-0 items-center gap-3 border-b px-4">
+                    <Button
+                        v-if="selectedAccount"
+                        variant="ghost"
+                        size="icon-sm"
+                        type="button"
+                        class="-ml-1 shrink-0 md:hidden"
+                        aria-label="Kembali ke daftar chat"
+                        @click="router.visit(`/app/whatsapp/${selectedAccount.gowa_device_id}`, { preserveState: true, preserveScroll: true })">
+                        <ArrowLeft class="size-4" />
+                    </Button>
                     <div class="relative shrink-0">
                         <Avatar class="size-9">
                             <AvatarImage v-if="activeChatAvatar" :src="activeChatAvatar" alt="" />
@@ -1759,20 +1814,28 @@ function onPaste(event: ClipboardEvent): void {
                                             {{ message.type === 'sticker' ? 'Stiker tidak tersedia' : 'Gambar tidak tersedia' }}
                                         </p>
                                     </template>
-                                    <video
-                                        v-else-if="(message.type === 'video' || message.type === 'video_note') && mediaUrl(message)"
-                                        :src="mediaUrl(message)"
-                                        controls
-                                        class="max-h-80 w-full rounded-lg object-contain"
-                                        @pointerdown.stop
-                                        @click.stop />
-                                    <audio
-                                        v-else-if="(message.type === 'audio' || message.type === 'ptt') && mediaUrl(message)"
-                                        :src="mediaUrl(message)"
-                                        controls
-                                        class="w-64 max-w-full"
-                                        @pointerdown.stop
-                                        @click.stop />
+                                    <template v-else-if="message.type === 'video' || message.type === 'video_note'">
+                                        <video
+                                            v-if="mediaUrl(message) && !failedMedia.has(message.id)"
+                                            :src="mediaUrl(message)"
+                                            controls
+                                            class="max-h-80 w-full rounded-lg object-contain"
+                                            @pointerdown.stop
+                                            @click.stop
+                                            @error="failedMedia.add(message.id)" />
+                                        <p v-else class="text-sm">Video tidak tersedia</p>
+                                    </template>
+                                    <template v-else-if="message.type === 'audio' || message.type === 'ptt'">
+                                        <audio
+                                            v-if="mediaUrl(message) && !failedMedia.has(message.id)"
+                                            :src="mediaUrl(message)"
+                                            controls
+                                            class="w-64 max-w-full"
+                                            @pointerdown.stop
+                                            @click.stop
+                                            @error="failedMedia.add(message.id)" />
+                                        <p v-else class="text-sm">Pesan suara tidak tersedia</p>
+                                    </template>
                                     <a
                                         v-else-if="message.type === 'document' && mediaUrl(message)"
                                         :href="mediaUrl(message)"

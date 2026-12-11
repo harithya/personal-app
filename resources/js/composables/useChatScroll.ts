@@ -1,10 +1,16 @@
-import { nextTick, onMounted, ref, watch, type Ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 
 export function useChatScroll(
     container: Ref<HTMLElement | null>,
     messageCount: () => number,
 ) {
     const stickToBottom = ref(true);
+    let resizeObserver: ResizeObserver | null = null;
+
+    function disconnectObserver(): void {
+        resizeObserver?.disconnect();
+        resizeObserver = null;
+    }
 
     async function scrollToBottom(): Promise<void> {
         await nextTick();
@@ -29,6 +35,26 @@ export function useChatScroll(
             120;
     }
 
+    watch(
+        container,
+        (element) => {
+            disconnectObserver();
+
+            if (!element || typeof ResizeObserver === 'undefined') {
+                return;
+            }
+
+            resizeObserver = new ResizeObserver(() => {
+                if (stickToBottom.value && container.value) {
+                    container.value.scrollTop = container.value.scrollHeight;
+                }
+            });
+
+            resizeObserver.observe(element.firstElementChild ?? element);
+        },
+        { immediate: true, flush: 'post' },
+    );
+
     watch(messageCount, () => {
         if (stickToBottom.value) {
             void scrollToBottom();
@@ -36,6 +62,7 @@ export function useChatScroll(
     });
 
     onMounted(() => void scrollToBottom());
+    onBeforeUnmount(disconnectObserver);
 
     return { scrollToBottom, onChatScroll };
 }
