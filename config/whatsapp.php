@@ -29,6 +29,6 @@ return [
 
     'webhook_secret' => env('GOWA_WEBHOOK_SECRET'),
 
-    'webhook_events' => env('GOWA_WEBHOOK_EVENTS', 'message,message.ack'),
+    'webhook_events' => env('GOWA_WEBHOOK_EVENTS', 'message,message.ack,device.logged_out,device.temporary_ban'),
 
 ];

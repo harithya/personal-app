@@ -9,6 +9,7 @@ use App\Models\WhatsAppDevice;
 use App\Models\WhatsAppMessage;
 use App\Repositories\WhatsApp\Concerns\ParsesGowaTimestamps;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class MessageRepository
 {
@@ -78,6 +79,28 @@ class MessageRepository
             ->first();
     }
 
+    public function oldestIncomingMessage(WhatsAppChat $chat): ?WhatsAppMessage
+    {
+        return $chat->messages()
+            ->where('direction', WhatsAppMessageDirection::Incoming->value)
+            ->orderBy('sent_at')
+            ->orderBy('id')
+            ->first(['id', 'sent_at']);
+    }
+
+    public function latestMessageBefore(WhatsAppChat $chat, WhatsAppMessage $boundary): ?WhatsAppMessage
+    {
+        return $chat->messages()
+            ->where(fn ($query) => $query
+                ->where('sent_at', '<', $boundary->sent_at)
+                ->orWhere(fn ($sameTime) => $sameTime
+                    ->where('sent_at', $boundary->sent_at)
+                    ->where('id', '<', $boundary->id)))
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id')
+            ->first(['id']);
+    }
+
     /**
      * @return Collection<int, WhatsAppMessage>
      */
@@ -116,11 +139,15 @@ class MessageRepository
             $isFromMe = filter_var($row['is_from_me'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $senderJid = $isFromMe ? null : $this->stringOrNull($row['sender_jid'] ?? null);
             $senderName = $isFromMe ? null : $this->stringOrNull($row['sender_display_name'] ?? null);
-            $sentAt = $this->parseTimestamp($row['timestamp'] ?? null) ?? now();
+            $parsedSentAt = $this->parseTimestamp($row['timestamp'] ?? null);
             $type = (string) ($row['media_type'] ?? 'text');
+            $type = $type !== '' ? $type : 'text';
             $body = isset($row['content']) && $row['content'] !== '' ? (string) $row['content'] : null;
             $mediaFilename = $this->filenameFrom($row['filename'] ?? null);
             $mediaSize = isset($row['file_length']) && is_numeric($row['file_length']) ? (int) $row['file_length'] : null;
+            $replyToMessageId = $this->stringOrNull($row['replied_to_id'] ?? $row['reply_to_message_id'] ?? null);
+            $replyToSenderJid = $this->stringOrNull($row['replied_to_sender'] ?? $row['reply_to_sender_jid'] ?? null);
+            $replyToBody = $this->stringOrNull($row['quoted_body'] ?? $row['reply_to_body'] ?? null);
 
             $message = WhatsAppMessage::query()
                 ->where('whatsapp_chat_id', $chat->id)
@@ -128,30 +155,56 @@ class MessageRepository
                 ->first();
 
             if ($message === null) {
-                WhatsAppMessage::query()->create([
-                    'whatsapp_chat_id' => $chat->id,
-                    'gowa_message_id' => $gowaMessageId,
-                    'direction' => $isFromMe ? WhatsAppMessageDirection::Outgoing : WhatsAppMessageDirection::Incoming,
-                    'sender_jid' => $senderJid,
-                    'sender_name' => $senderName,
-                    'type' => $type !== '' ? $type : 'text',
-                    'body' => $body,
-                    'media_filename' => $mediaFilename,
-                    'media_size' => $mediaSize,
-                    'status' => $isFromMe ? WhatsAppMessageStatus::Sent : WhatsAppMessageStatus::Delivered,
-                    'sent_at' => $sentAt,
-                ]);
+                try {
+                    WhatsAppMessage::query()->create([
+                        'whatsapp_chat_id' => $chat->id,
+                        'gowa_message_id' => $gowaMessageId,
+                        'direction' => $isFromMe ? WhatsAppMessageDirection::Outgoing : WhatsAppMessageDirection::Incoming,
+                        'sender_jid' => $senderJid,
+                        'sender_name' => $senderName,
+                        'type' => $type,
+                        'body' => $body,
+                        'reply_to_message_id' => $replyToMessageId,
+                        'reply_to_sender_jid' => $replyToSenderJid,
+                        'reply_to_body' => $replyToBody,
+                        'media_filename' => $mediaFilename,
+                        'media_size' => $mediaSize,
+                        'status' => $isFromMe ? WhatsAppMessageStatus::Sent : WhatsAppMessageStatus::Delivered,
+                        'sent_at' => $parsedSentAt ?? now(),
+                    ]);
 
-                continue;
+                    continue;
+                } catch (UniqueConstraintViolationException) {
+                    $message = WhatsAppMessage::query()
+                        ->where('whatsapp_chat_id', $chat->id)
+                        ->where('gowa_message_id', $gowaMessageId)
+                        ->first();
+
+                    if ($message === null) {
+                        continue;
+                    }
+                }
             }
 
             $attributes = [
-                'type' => $type !== '' ? $type : 'text',
-                'body' => $body,
-                'media_filename' => $mediaFilename,
-                'media_size' => $mediaSize,
-                'sent_at' => $sentAt,
+                'type' => $type,
             ];
+
+            if ($body !== null || $message->body === null) {
+                $attributes['body'] = $body;
+            }
+
+            if ($mediaFilename !== null) {
+                $attributes['media_filename'] = $mediaFilename;
+            }
+
+            if ($mediaSize !== null) {
+                $attributes['media_size'] = $mediaSize;
+            }
+
+            if ($parsedSentAt !== null) {
+                $attributes['sent_at'] = $parsedSentAt;
+            }
 
             // History can arrive without sender metadata for older messages;
             // keep what the webhook already stored rather than clearing it.
@@ -163,7 +216,23 @@ class MessageRepository
                 $attributes['sender_name'] = $senderName;
             }
 
-            $message->update($attributes);
+            if ($replyToMessageId !== null) {
+                $attributes['reply_to_message_id'] = $replyToMessageId;
+            }
+
+            if ($replyToSenderJid !== null) {
+                $attributes['reply_to_sender_jid'] = $replyToSenderJid;
+            }
+
+            if ($replyToBody !== null) {
+                $attributes['reply_to_body'] = $replyToBody;
+            }
+
+            $message->fill($attributes);
+
+            if ($message->isDirty()) {
+                $message->save();
+            }
         }
     }
 
@@ -207,17 +276,58 @@ class MessageRepository
             ->first();
 
         if ($message !== null) {
-            $message->update($attributes);
+            $this->mergeWebhookUpdate($message, $attributes);
 
             return false;
         }
 
-        $chat->messages()->create([
-            'gowa_message_id' => $gowaMessageId,
-            ...$attributes,
-        ]);
+        try {
+            $chat->messages()->create([
+                'gowa_message_id' => $gowaMessageId,
+                ...$attributes,
+            ]);
 
-        return true;
+            return true;
+        } catch (UniqueConstraintViolationException) {
+            $existing = WhatsAppMessage::query()
+                ->where('whatsapp_chat_id', $chat->id)
+                ->where('gowa_message_id', $gowaMessageId)
+                ->first();
+
+            if ($existing !== null) {
+                $this->mergeWebhookUpdate($existing, $attributes);
+            }
+
+            return false;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function mergeWebhookUpdate(WhatsAppMessage $message, array $attributes): void
+    {
+        if (array_key_exists('status', $attributes)) {
+            $incomingStatus = $attributes['status'] instanceof WhatsAppMessageStatus
+                ? $attributes['status']
+                : WhatsAppMessageStatus::tryFrom((string) $attributes['status']);
+
+            if ($incomingStatus === null || ! $message->status->canAdvanceTo($incomingStatus)) {
+                unset($attributes['status']);
+            }
+        }
+
+        foreach (['body', 'sender_jid', 'sender_name', 'reply_to_message_id', 'reply_to_sender_jid', 'reply_to_body', 'media_filename', 'media_size'] as $key) {
+            if (array_key_exists($key, $attributes) && $attributes[$key] === null && $message->getAttribute($key) !== null) {
+                unset($attributes[$key]);
+            }
+        }
+
+        $message->fill($attributes);
+
+        if ($message->isDirty()) {
+            $message->save();
+        }
     }
 
     /**
@@ -225,8 +335,15 @@ class MessageRepository
      */
     public function updateStatusByGowaIdsForDevice(WhatsAppDevice $device, array $ids, WhatsAppMessageStatus $status): void
     {
+        $upgradableFrom = $status->upgradableFrom();
+
+        if ($upgradableFrom === []) {
+            return;
+        }
+
         WhatsAppMessage::query()
             ->whereIn('gowa_message_id', $ids)
+            ->whereIn('status', $upgradableFrom)
             ->whereHas('chat', fn ($query) => $query->where('whatsapp_device_id', $device->id))
             ->update(['status' => $status->value]);
     }

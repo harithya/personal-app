@@ -156,7 +156,7 @@ class DeviceService
         $attributes = ['status' => $status];
 
         if ($isLoggedIn && $jid !== '') {
-            $attributes['phone_number'] = Str::before($jid, '@');
+            $attributes['phone_number'] = Str::before(Str::before($jid, '@'), ':');
         }
 
         if ($isLoggedIn && $device->last_connected_at === null) {

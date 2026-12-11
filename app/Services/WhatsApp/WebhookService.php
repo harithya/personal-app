@@ -158,9 +158,15 @@ class WebhookService
 
         if (! $isFromMe) {
             $this->chats->incrementUnread($chat);
+        } else {
+            $this->chats->markRead($chat);
         }
 
-        $this->chats->updatePreview($chat, Str::limit($body ?? '['.$type.']', 120), $sentAt);
+        $this->chats->updatePreview(
+            $chat,
+            MessageService::formatPreview($body, $type, $mediaFilename),
+            $sentAt,
+        );
     }
 
     private function processAck(WhatsAppDevice $device, WhatsAppWebhookEvent $event): void

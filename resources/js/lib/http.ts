@@ -1,5 +1,9 @@
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+export type RequestOptions = {
+    signal?: AbortSignal;
+};
+
 export class HttpError extends Error {
     constructor(
         public readonly status: number,
@@ -31,6 +35,7 @@ export async function request<T>(
     method: HttpMethod,
     url: string,
     body?: unknown,
+    options?: RequestOptions,
 ): Promise<T> {
     const headers: Record<string, string> = {
         Accept: 'application/json',
@@ -53,6 +58,7 @@ export async function request<T>(
         method,
         headers,
         credentials: 'same-origin',
+        signal: options?.signal,
         body:
             body === undefined
                 ? undefined
@@ -85,7 +91,8 @@ export async function request<T>(
 }
 
 export const http = {
-    get: <T>(url: string): Promise<T> => request<T>('GET', url),
+    get: <T>(url: string, options?: RequestOptions): Promise<T> =>
+        request<T>('GET', url, undefined, options),
     post: <T>(url: string, body?: unknown): Promise<T> =>
         request<T>('POST', url, body),
     put: <T>(url: string, body?: unknown): Promise<T> =>

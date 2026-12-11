@@ -168,11 +168,21 @@ class ChatRepository
         return false;
     }
 
-    public function updatePreview(WhatsAppChat $chat, ?string $preview, ?CarbonInterface $sentAt): WhatsAppChat
+    public function updatePreview(WhatsAppChat $chat, ?string $preview, ?CarbonInterface $sentAt, bool $force = false): WhatsAppChat
     {
+        $existingAt = $chat->last_message_at;
+
+        if (! $force && $sentAt !== null && $existingAt !== null && $sentAt->lessThan($existingAt)) {
+            if ($chat->last_message_preview === null && $preview !== null) {
+                $chat->update(['last_message_preview' => $preview]);
+            }
+
+            return $chat->refresh();
+        }
+
         $chat->update([
             'last_message_preview' => $preview,
-            'last_message_at' => $sentAt,
+            'last_message_at' => $sentAt ?? $existingAt,
         ]);
 
         return $chat->refresh();
@@ -201,6 +211,11 @@ class ChatRepository
     public function markMessagesSynced(WhatsAppChat $chat): void
     {
         $chat->forceFill(['messages_synced_at' => now()])->save();
+    }
+
+    public function setLastReadMessage(WhatsAppChat $chat, ?int $messageId): void
+    {
+        $chat->forceFill(['last_read_message_id' => $messageId])->save();
     }
 
     public function setArchived(WhatsAppChat $chat, bool $archived): void

@@ -270,3 +270,102 @@ test('stores media metadata from a document webhook', function () {
     expect($message->type)->toBe('document')
         ->and($message->media_filename)->toBe('invoice.pdf');
 });
+
+test('does not downgrade a read message status on delayed ack', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628123456789@s.whatsapp.net',
+    ]);
+    $message = WhatsAppMessage::factory()->for($chat, 'chat')->outgoing()->create([
+        'gowa_message_id' => 'WA-OUT-READ',
+        'status' => WhatsAppMessageStatus::Read,
+    ]);
+
+    postSignedWebhook($this, [
+        'event' => 'message.ack',
+        'device_id' => '6281111111111@s.whatsapp.net',
+        'session_id' => $device->gowa_device_id,
+        'payload' => [
+            'receipt_type' => 'delivered',
+            'ids' => ['WA-OUT-READ'],
+            'chat_id' => $chat->jid,
+        ],
+    ])->assertStatus(202);
+
+    expect($message->refresh()->status)->toBe(WhatsAppMessageStatus::Read);
+});
+
+test('echo message webhook does not downgrade status or wipe reply metadata', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628123456789@s.whatsapp.net',
+    ]);
+    $message = WhatsAppMessage::factory()->for($chat, 'chat')->outgoing()->create([
+        'gowa_message_id' => 'WA-OUT-ECHO',
+        'status' => WhatsAppMessageStatus::Read,
+        'reply_to_message_id' => 'WA-ORIG-1',
+        'reply_to_body' => 'Pesan asli',
+    ]);
+
+    postSignedWebhook($this, messageWebhookPayload($device, [
+        'id' => 'WA-OUT-ECHO',
+        'is_from_me' => true,
+        'body' => 'Balasan',
+        'replied_to_id' => '',
+        'quoted_body' => '',
+    ]))->assertStatus(202);
+
+    $message->refresh();
+
+    expect($message->status)->toBe(WhatsAppMessageStatus::Read)
+        ->and($message->reply_to_message_id)->toBe('WA-ORIG-1')
+        ->and($message->reply_to_body)->toBe('Pesan asli');
+});
+
+test('out of order older message webhook does not overwrite newer chat preview', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628123456789@s.whatsapp.net',
+        'last_message_preview' => 'Pesan terbaru',
+        'last_message_at' => '2026-11-29T10:00:00Z',
+    ]);
+
+    postSignedWebhook($this, messageWebhookPayload($device, [
+        'id' => 'WA-OLD-1',
+        'body' => 'Pesan lama',
+        'timestamp' => '2026-11-29T09:00:00Z',
+    ]))->assertStatus(202);
+
+    $chat->refresh();
+
+    expect($chat->last_message_preview)->toBe('Pesan terbaru')
+        ->and($chat->last_message_at?->toIso8601String())->toBe('2026-11-29T10:00:00+00:00');
+});
+
+test('outgoing webhook clears unread count for the chat', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create([
+        'jid' => '628123456789@s.whatsapp.net',
+        'unread_count' => 3,
+    ]);
+
+    postSignedWebhook($this, messageWebhookPayload($device, [
+        'id' => 'WA-FROM-PHONE-1',
+        'is_from_me' => true,
+        'body' => 'Balas dari HP',
+    ]))->assertStatus(202);
+
+    expect($chat->refresh()->unread_count)->toBe(0);
+});
+
+test('stores human-readable previews for media webhooks', function () {
+    $device = WhatsAppDevice::factory()->create();
+
+    postSignedWebhook($this, messageWebhookPayload($device, [
+        'id' => 'WA-IMG-PREVIEW',
+        'body' => '',
+        'image' => ['url' => 'https://mmg.whatsapp.net/foto.jpg'],
+    ]))->assertStatus(202);
+
+    expect(WhatsAppChat::sole()->last_message_preview)->toBe('Gambar');
+});

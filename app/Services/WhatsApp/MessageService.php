@@ -49,7 +49,7 @@ class MessageService
      */
     public function refreshIfStale(WhatsAppChat $chat, int $throttleSeconds = 8): ?bool
     {
-        if (! $this->isStale($chat)) {
+        if (! $this->isStale($chat, true)) {
             return null;
         }
 
@@ -64,14 +64,19 @@ class MessageService
      * The chat list poll keeps last_message_at fresh from the gateway, while
      * messages_synced_at tells when we last pulled the conversation itself.
      */
-    private function isStale(WhatsAppChat $chat): bool
+    private function isStale(WhatsAppChat $chat, bool $includeSameSecond = false): bool
     {
         if ($chat->messages_synced_at === null) {
             return true;
         }
 
-        return $chat->last_message_at !== null
-            && $chat->messages_synced_at->lessThan($chat->last_message_at);
+        if ($chat->last_message_at === null) {
+            return false;
+        }
+
+        return $includeSameSecond
+            ? $chat->messages_synced_at->lessThanOrEqualTo($chat->last_message_at)
+            : $chat->messages_synced_at->lessThan($chat->last_message_at);
     }
 
     /**
@@ -87,6 +92,9 @@ class MessageService
         }
 
         $isFirstSync = $chat->messages_synced_at === null;
+        $earliestUnread = ($isFirstSync && $chat->unread_count > 0 && $chat->last_read_message_id === null)
+            ? $this->messages->oldestIncomingMessage($chat)
+            : null;
 
         try {
             $result = $this->client->messages($device->gowa_device_id, $chat->jid, ['limit' => 100]);
@@ -96,10 +104,15 @@ class MessageService
 
             $this->chats->markMessagesSynced($chat);
 
-            if ($isFirstSync) {
+            if ($isFirstSync && $earliestUnread === null) {
                 // Imported history is not unread; only later arrivals count.
                 $this->chats->markRead($chat);
             } else {
+                if ($earliestUnread !== null) {
+                    $beforeUnread = $this->messages->latestMessageBefore($chat, $earliestUnread);
+                    $this->chats->setLastReadMessage($chat, $beforeUnread?->id);
+                }
+
                 $this->chats->refreshUnread($chat);
             }
 
@@ -214,10 +227,11 @@ class MessageService
             $chat,
             $this->previewText($latest->body, $latest->type, $latest->media_filename),
             $latest->sent_at,
+            force: true,
         );
     }
 
-    private function previewText(?string $body, string $type, ?string $filename = null): string
+    public static function formatPreview(?string $body, string $type, ?string $filename = null): string
     {
         $trimmed = trim((string) $body);
 
@@ -233,6 +247,11 @@ class MessageService
             'document' => $filename ?? 'Dokumen',
             default => '['.$type.']',
         };
+    }
+
+    private function previewText(?string $body, string $type, ?string $filename = null): string
+    {
+        return self::formatPreview($body, $type, $filename);
     }
 
     /**

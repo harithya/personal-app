@@ -68,7 +68,8 @@ import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
 import { http } from '@/lib/http';
 import { unread as chatUnreadRoute, archive as chatArchiveRoute, pin as chatPinRoute } from '@/routes/app/whatsapp/chat';
 import { bulk as chatBulkRoute } from '@/routes/app/whatsapp/chats';
-import type { WhatsAppChat, WhatsAppDevice, WhatsAppLabel, WhatsAppMessage, WhatsAppMessageTemplate } from '@/types/whatsapp';
+import { index as devicesIndexRoute } from '@/routes/app/whatsapp/devices';
+import type { WhatsAppChat, WhatsAppDevice, WhatsAppDeviceStatus, WhatsAppLabel, WhatsAppMessage, WhatsAppMessageTemplate } from '@/types/whatsapp';
 
 const props = defineProps<{
     device: string | null;
@@ -104,13 +105,41 @@ watch(
     { immediate: true },
 );
 
-const devices = computed(() => props.devices);
-const { filter, filtered, setFilter } = useDeviceFilter(devices);
+const deviceList = ref<WhatsAppDevice[]>(props.devices);
+
+watch(
+    () => props.devices,
+    (value) => {
+        deviceList.value = value;
+    },
+);
+
+const { filter, filtered, setFilter } = useDeviceFilter(deviceList);
 const { processingId, error: actionError, disconnect, remove } = useDeviceActions(reloadDevices);
 
 const chatList = ref<WhatsAppChat[]>(props.chats);
 const messageList = ref<WhatsAppMessage[]>(props.messages);
+const gatewayAvailable = ref(props.gatewayAvailable);
+const activeDeviceStatus = ref<WhatsAppDeviceStatus | null>(props.activeDevice?.status ?? null);
 let messageListChatId: number | null = props.activeChat?.id ?? null;
+
+watch(
+    () => props.gatewayAvailable,
+    (value) => {
+        gatewayAvailable.value = value;
+    },
+);
+
+watch(
+    () => [props.activeDevice?.gowa_device_id, props.activeDevice?.status] as const,
+    ([deviceId, status], [previousDeviceId]) => {
+        if (deviceId !== previousDeviceId) {
+            abortChatPolls();
+        }
+
+        activeDeviceStatus.value = status ?? null;
+    },
+);
 
 watch(
     () => props.chats,
@@ -255,17 +284,35 @@ async function sendQueuedAttachments(): Promise<void> {
 
     const items = [...attachmentFiles.value];
     const caption = attachmentCaption.value.trim();
-    const replyTo = replyingTo.value === null ? null : replyTarget(replyingTo.value);
+    const previousReply = replyingTo.value;
+    const replyTo = previousReply === null ? null : replyTarget(previousReply);
     attachmentSending.value = true;
     replyingTo.value = null;
 
+    let allSent = true;
+
     try {
         for (const [index, item] of items.entries()) {
-            await send(account.gowa_device_id, chat.jid, index === 0 ? caption : '', item.file, index === 0 ? replyTo : null);
+            const ok = await send(account.gowa_device_id, chat.jid, index === 0 ? caption : '', item.file, index === 0 ? replyTo : null);
+
+            if (!ok) {
+                allSent = false;
+
+                if (index === 0 && replyingTo.value === null) {
+                    replyingTo.value = previousReply;
+                }
+
+                break;
+            }
+
+            removeAttachment(item.id);
         }
     } finally {
         attachmentSending.value = false;
-        closeAttachmentDialog(false);
+
+        if (allSent && attachmentFiles.value.length === 0) {
+            closeAttachmentDialog(false);
+        }
     }
 }
 
@@ -455,6 +502,8 @@ watch(chatInfoOpen, (open) => {
 watch(
     () => props.activeChat?.id,
     () => {
+        chatMessagesAbort?.abort();
+        chatMessagesAbort = null;
         chatInfoOpen.value = false;
         replyingTo.value = null;
         closeMessageSearch();
@@ -474,15 +523,33 @@ watch(
     },
 );
 
-const isConnected = computed(() => selectedAccount.value?.status === 'connected');
+const isConnected = computed(() => activeDeviceStatus.value === 'connected');
 const canSend = computed(() => isConnected.value && draft.value.trim() !== '');
 
 function insertEmoji(emoji: string): void {
     draft.value += emoji;
 }
 
+let chatListMutationVersion = 0;
+
 function replaceChat(updated: WhatsAppChat): void {
+    chatListMutationVersion += 1;
     chatList.value = chatList.value.map((item) => (item.id === updated.id ? { ...item, ...updated } : item));
+}
+
+function patchChats(updated: WhatsAppChat[]): void {
+    if (updated.length === 0) {
+        return;
+    }
+
+    chatListMutationVersion += 1;
+    const byId = new Map(updated.map((item) => [item.id, item]));
+
+    chatList.value = chatList.value.map((item) => {
+        const patch = byId.get(item.id);
+
+        return patch !== undefined ? { ...item, ...patch } : item;
+    });
 }
 
 function replyTargetLabel(message: WhatsAppMessage): string {
@@ -562,6 +629,13 @@ async function markChatUnread(chat: WhatsAppChat): Promise<void> {
     const payload = await http.post<{ chat: WhatsAppChat }>(chatUnreadRoute.url({ device: account.gowa_device_id, chat: chat.jid }));
 
     replaceChat(payload.chat);
+
+    if (chat.id === selectedChat.value?.id) {
+        router.visit(`/app/whatsapp/${account.gowa_device_id}`, {
+            preserveState: true,
+            preserveScroll: true,
+        });
+    }
 }
 
 async function toggleChatArchived(chat: WhatsAppChat): Promise<void> {
@@ -613,6 +687,7 @@ async function markAllChatsRead(): Promise<void> {
 
     const payload = await http.post<{ chats: WhatsAppChat[] }>(deviceReadAllRoute.url({ device: account.gowa_device_id }));
 
+    chatListMutationVersion += 1;
     chatList.value = chatList.value.map((chat) => ({
         ...chat,
         unread_count: 0,
@@ -655,7 +730,7 @@ async function runBulkChatAction(action: 'archive' | 'unarchive' | 'read' | 'unr
             chats: selectedChatJids.value,
         });
 
-        mergeChatList(payload.chats);
+        patchChats(payload.chats);
         stopChatSelection();
     } finally {
         bulkProcessing.value = false;
@@ -678,7 +753,7 @@ async function runBulkLabelAction(labelIds: number[]): Promise<void> {
             chats: selectedChatJids.value,
         });
 
-        mergeChatList(payload.chats);
+        patchChats(payload.chats);
         bulkLabelOpen.value = false;
         stopChatSelection();
     } finally {
@@ -694,6 +769,7 @@ function openLabelDialog(chat: WhatsAppChat | null): void {
 }
 
 function reloadLabels(): void {
+    chatListMutationVersion += 1;
     router.reload({ only: ['labels', 'chats'] });
 }
 
@@ -711,7 +787,44 @@ const visibleMessages = computed<WhatsAppMessage[]>(() => {
     return messageList.value.filter((message) => (message.body ?? '').toLowerCase().includes(term) || (message.media_filename ?? '').toLowerCase().includes(term));
 });
 
-const visiblePendingMessages = computed(() => (isSearchingMessages.value ? [] : pendingMessages.value));
+const visiblePendingMessages = computed(() => {
+    if (isSearchingMessages.value) {
+        return [];
+    }
+
+    const deviceId = selectedAccount.value?.gowa_device_id;
+    const chatJid = selectedChat.value?.jid;
+
+    if (!deviceId || !chatJid) {
+        return [];
+    }
+
+    return pendingMessages.value.filter((item) => {
+        if (item.deviceId !== deviceId || item.chatJid !== chatJid) {
+            return false;
+        }
+
+        if (item.status !== 'failed') {
+            return true;
+        }
+
+        const itemTime = new Date(item.sent_at).getTime();
+
+        return !messageList.value.some((persisted) => {
+            if (!persisted.is_outgoing || persisted.status !== 'failed') {
+                return false;
+            }
+
+            if ((persisted.body ?? null) !== item.body || (persisted.media_filename ?? null) !== item.filename) {
+                return false;
+            }
+
+            const persistedTime = new Date(persisted.sent_at).getTime();
+
+            return Math.abs(persistedTime - itemTime) <= 30_000;
+        });
+    });
+});
 
 function isGroupIncomingMessage(message: WhatsAppMessage): boolean {
     return (selectedChat.value?.is_group ?? false) && !message.is_outgoing && (message.sender_jid !== null || message.sender_name !== null);
@@ -844,7 +957,12 @@ onMounted(() => {
     window.addEventListener('keydown', onWindowKeydown, true);
     focusComposer();
 });
-onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown, true));
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onWindowKeydown, true);
+    abortChatPolls();
+    deviceListAbort?.abort();
+    deviceListAbort = null;
+});
 
 function openPairing(device: WhatsAppDevice | null): void {
     pairingDevice.value = device;
@@ -945,13 +1063,30 @@ type ChatSyncPayload = {
     chat: WhatsAppChat;
     chats: WhatsAppChat[];
     messages: WhatsAppMessage[];
+    gateway_available?: boolean;
+    device_status?: WhatsAppDeviceStatus | null;
 };
 
 type DeviceSyncPayload = {
     chats: WhatsAppChat[];
     gateway_available: boolean;
+    device_status?: WhatsAppDeviceStatus;
     unread_total: number;
 };
+
+let chatListAbort: AbortController | null = null;
+let chatMessagesAbort: AbortController | null = null;
+let gatewayRefreshAbort: AbortController | null = null;
+let deviceListAbort: AbortController | null = null;
+
+function abortChatPolls(): void {
+    chatListAbort?.abort();
+    chatListAbort = null;
+    chatMessagesAbort?.abort();
+    chatMessagesAbort = null;
+    gatewayRefreshAbort?.abort();
+    gatewayRefreshAbort = null;
+}
 
 function mergeMessages(incoming: WhatsAppMessage[]): void {
     const merged = new Map(messageList.value.map((message) => [message.id, message]));
@@ -963,7 +1098,11 @@ function mergeMessages(incoming: WhatsAppMessage[]): void {
     messageList.value = [...merged.values()].sort(bySentAtThenId);
 }
 
-function insertMessage(message: WhatsAppMessage): void {
+function insertMessage(message: WhatsAppMessage, context: { deviceId: string; chatJid: string }): void {
+    if (selectedAccount.value?.gowa_device_id !== context.deviceId || selectedChat.value?.jid !== context.chatJid) {
+        return;
+    }
+
     mergeMessages([message]);
 }
 
@@ -989,10 +1128,31 @@ async function pollChatList(): Promise<void> {
         return;
     }
 
-    const payload = await http.get<DeviceSyncPayload>(deviceSyncRoute.url({ device: account.gowa_device_id }));
+    const targetDeviceId = account.gowa_device_id;
+    const mutationVersion = chatListMutationVersion;
+
+    chatListAbort?.abort();
+    chatListAbort = new AbortController();
+
+    const payload = await http.get<DeviceSyncPayload>(deviceSyncRoute.url({ device: targetDeviceId }), {
+        signal: chatListAbort.signal,
+    });
+
+    if (selectedAccount.value?.gowa_device_id !== targetDeviceId) {
+        return;
+    }
+
+    gatewayAvailable.value = payload.gateway_available;
+
+    if (payload.device_status) {
+        activeDeviceStatus.value = payload.device_status;
+    }
 
     unreadTotal.value = payload.unread_total;
-    mergeChatList(payload.chats);
+
+    if (mutationVersion === chatListMutationVersion) {
+        mergeChatList(payload.chats);
+    }
 }
 
 function chatActivity(chat: WhatsAppChat): number {
@@ -1022,15 +1182,38 @@ async function pollChatMessages(): Promise<void> {
         return;
     }
 
+    const targetDeviceId = account.gowa_device_id;
+    const targetChatId = chat.id;
+    const mutationVersion = chatListMutationVersion;
+
+    chatMessagesAbort?.abort();
+    chatMessagesAbort = new AbortController();
+
     const payload = await http.get<ChatSyncPayload>(
         chatSyncRoute.url({
-            device: account.gowa_device_id,
+            device: targetDeviceId,
             chat: chat.jid,
         }),
+        { signal: chatMessagesAbort.signal },
     );
 
+    if (selectedAccount.value?.gowa_device_id !== targetDeviceId || selectedChat.value?.id !== targetChatId) {
+        return;
+    }
+
+    if (typeof payload.gateway_available === 'boolean') {
+        gatewayAvailable.value = payload.gateway_available;
+    }
+
+    if (payload.device_status) {
+        activeDeviceStatus.value = payload.device_status;
+    }
+
     mergeMessages(payload.messages);
-    mergeChatList(payload.chats);
+
+    if (mutationVersion === chatListMutationVersion) {
+        mergeChatList(payload.chats);
+    }
 }
 
 // Slower poll that backfills stored messages from GOWA, so chat previews and
@@ -1042,17 +1225,58 @@ async function refreshFromGateway(): Promise<void> {
         return;
     }
 
-    const url = deviceSyncRoute.url({ device: account.gowa_device_id });
+    const targetDeviceId = account.gowa_device_id;
+    const mutationVersion = chatListMutationVersion;
 
-    const payload = await http.get<DeviceSyncPayload>(`${url}?messages=1`);
+    gatewayRefreshAbort?.abort();
+    gatewayRefreshAbort = new AbortController();
+
+    const url = deviceSyncRoute.url({ device: targetDeviceId });
+
+    const payload = await http.get<DeviceSyncPayload>(`${url}?messages=1`, {
+        signal: gatewayRefreshAbort.signal,
+    });
+
+    if (selectedAccount.value?.gowa_device_id !== targetDeviceId) {
+        return;
+    }
+
+    gatewayAvailable.value = payload.gateway_available;
+
+    if (payload.device_status) {
+        activeDeviceStatus.value = payload.device_status;
+    }
 
     unreadTotal.value = payload.unread_total;
-    mergeChatList(payload.chats);
+
+    if (mutationVersion === chatListMutationVersion) {
+        mergeChatList(payload.chats);
+    }
+}
+
+async function pollDeviceList(): Promise<void> {
+    if (selectedAccount.value !== null) {
+        return;
+    }
+
+    deviceListAbort?.abort();
+    deviceListAbort = new AbortController();
+
+    const payload = await http.get<{ data: WhatsAppDevice[] }>(devicesIndexRoute.url(), {
+        signal: deviceListAbort.signal,
+    });
+
+    if (selectedAccount.value !== null) {
+        return;
+    }
+
+    deviceList.value = payload.data;
 }
 
 useChatPoll(pollChatList, 4000, { immediate: true, runWhenHidden: true });
 useChatPoll(pollChatMessages, 4000, { immediate: true });
 useChatPoll(refreshFromGateway, 12000, { runWhenHidden: true });
+useChatPoll(pollDeviceList, 8000);
 
 function pickFile(): void {
     fileInput.value?.click();
@@ -1445,14 +1669,15 @@ function onPaste(event: ClipboardEvent): void {
                                 <AvatarFallback class="text-[10px]">{{ senderInitials(message) }}</AvatarFallback>
                             </Avatar>
                             <div v-else-if="selectedChat?.is_group && !message.is_outgoing" class="size-7 shrink-0" />
-                            <div :class="['group relative max-w-[75%] min-w-0', isMediaMessage(message) && message.type !== 'document' ? 'w-72' : '']">
-                                <div
-                                    :class="[
-                                        message.is_outgoing
-                                            ? 'rounded-br-sm bg-primary text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15'
-                                            : 'rounded-bl-sm bg-muted text-foreground',
-                                    ]"
-                                    class="min-w-0 rounded-2xl px-3 py-2 break-words select-text">
+                            <div :class="['flex max-w-[75%] min-w-0 flex-col', message.is_outgoing ? 'items-end' : 'items-start', isMediaMessage(message) && message.type !== 'document' ? 'w-72' : '']">
+                                <div class="group relative w-full min-w-0">
+                                    <div
+                                        :class="[
+                                            message.is_outgoing
+                                                ? 'rounded-br-sm bg-primary text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15'
+                                                : 'rounded-bl-sm bg-muted text-foreground',
+                                        ]"
+                                        class="min-w-0 rounded-2xl px-3 py-2 break-words select-text">
                                     <p v-if="showGroupSender(message, index)" class="mb-0.5 text-xs font-semibold text-foreground/80">
                                         {{ senderLabel(message) }}
                                     </p>
@@ -1543,10 +1768,11 @@ function onPaste(event: ClipboardEvent): void {
                                             <Star v-else />
                                             {{ message.is_starred ? 'Hapus bintang' : 'Beri bintang' }}
                                         </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
+                                <span v-if="message.status === 'failed'" class="mt-0.5 text-[10px] text-destructive">Gagal terkirim</span>
                             </div>
-                            <span v-if="message.status === 'failed'" class="mt-0.5 text-[10px] text-destructive">Gagal terkirim</span>
                         </div>
                         <div v-for="message in visiblePendingMessages" :key="message.tempId" class="flex flex-col items-end">
                             <div
@@ -1592,7 +1818,7 @@ function onPaste(event: ClipboardEvent): void {
                             <X />
                         </Button>
                     </div>
-                    <p v-if="selectedAccount?.status !== 'connected'" class="px-3 pt-2 text-[11px] text-muted-foreground">Perangkat belum terhubung. Tautkan dulu sebelum mengirim pesan.</p>
+                    <p v-if="!isConnected" class="px-3 pt-2 text-[11px] text-muted-foreground">Perangkat belum terhubung. Tautkan dulu sebelum mengirim pesan.</p>
                     <p v-if="sendError" class="px-3 pt-2 text-[11px] text-destructive">
                         {{ sendError }}
                     </p>

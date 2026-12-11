@@ -5,6 +5,8 @@ import type { WhatsAppMessage } from '@/types/whatsapp';
 
 export type PendingMessage = {
     tempId: number;
+    deviceId: string;
+    chatJid: string;
     body: string | null;
     type: string;
     filename: string | null;
@@ -27,7 +29,10 @@ type SendResponse = {
 };
 
 type ChatMessageOptions = {
-    onSent?: (message: WhatsAppMessage) => void;
+    onSent?: (
+        message: WhatsAppMessage,
+        context: { deviceId: string; chatJid: string },
+    ) => void;
     onChanged?: () => Promise<void> | void;
 };
 
@@ -57,11 +62,11 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
         body: string,
         file?: File,
         replyTo?: ReplyTarget | null,
-    ): Promise<void> {
+    ): Promise<boolean> {
         const trimmed = body.trim();
 
         if (trimmed === '' && file === undefined) {
-            return;
+            return false;
         }
 
         const type =
@@ -73,6 +78,8 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
 
         const message: PendingMessage = {
             tempId: nextTempId,
+            deviceId,
+            chatJid,
             body: trimmed !== '' ? trimmed : null,
             type,
             filename: file?.name ?? null,
@@ -108,13 +115,22 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
                       );
 
             if (response.message) {
-                options.onSent?.(response.message);
+                options.onSent?.(response.message, { deviceId, chatJid });
             }
 
             removePending(message);
             void options.onChanged?.();
+
+            return true;
         } catch (exception) {
-            message.status = 'failed';
+            const item = pending.value.find(
+                (entry) => entry.tempId === message.tempId,
+            );
+
+            if (item) {
+                item.status = 'failed';
+            }
+
             error.value =
                 exception instanceof HttpError
                     ? exception.firstError(
@@ -123,6 +139,8 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
                     : 'Gagal mengirim pesan.';
 
             setTimeout(() => removePending(message), 5000);
+
+            return false;
         }
     }
 

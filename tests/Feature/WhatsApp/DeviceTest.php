@@ -191,6 +191,28 @@ test('marks the device connected once gowa reports a jid', function () {
     expect($device->refresh()->status)->toBe(WhatsAppDeviceStatus::Connected);
 });
 
+test('strips multi-device suffix from jid when refreshing phone number', function () {
+    $device = WhatsAppDevice::factory()->pairing()->create();
+
+    Http::fake([
+        'http://gowa.test/app/status' => Http::response([
+            'code' => 'SUCCESS',
+            'results' => [
+                'is_connected' => true,
+                'is_logged_in' => true,
+                'device_id' => $device->gowa_device_id,
+                'jid' => '628123456789:12@s.whatsapp.net',
+            ],
+        ]),
+    ]);
+
+    $this->getJson(route('app.whatsapp.devices.status', $device))
+        ->assertOk()
+        ->assertJsonPath('device.phone_number', '628123456789');
+
+    expect($device->refresh()->phone_number)->toBe('628123456789');
+});
+
 test('logs out a device and keeps the slot', function () {
     $device = WhatsAppDevice::factory()->create();
 
