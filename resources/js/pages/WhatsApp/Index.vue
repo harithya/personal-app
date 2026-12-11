@@ -287,6 +287,12 @@ function focusComposer(): void {
     });
 }
 
+function focusAttachmentCaption(): void {
+    void nextTick(() => {
+        document.querySelector<HTMLElement>('[data-attachment-caption]')?.focus();
+    });
+}
+
 function resizeComposer(): void {
     void nextTick(() => {
         const element = composerForm.value?.querySelector<HTMLTextAreaElement>('[data-composer-input]');
@@ -1524,7 +1530,10 @@ function onPaste(event: ClipboardEvent): void {
                                             <ChevronDown class="size-3.5" />
                                         </button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent :align="message.is_outgoing ? 'end' : 'start'" class="w-auto whitespace-nowrap">
+                                    <DropdownMenuContent
+                                        :align="message.is_outgoing ? 'end' : 'start'"
+                                        class="w-auto whitespace-nowrap"
+                                        @close-auto-focus="(event) => { if (replyingTo) { event.preventDefault(); focusComposer(); } }">
                                         <DropdownMenuItem :disabled="message.gowa_message_id === null" @select="startReply(message)">
                                             <Reply />
                                             Balas
@@ -1647,7 +1656,7 @@ function onPaste(event: ClipboardEvent): void {
         </div>
 
         <Dialog :open="attachmentOpen" @update:open="closeAttachmentDialog">
-            <DialogContent class="sm:max-w-2xl" @paste="onPaste">
+            <DialogContent class="sm:max-w-2xl" @paste="onPaste" @open-auto-focus.prevent="focusAttachmentCaption">
                 <DialogHeader>
                     <DialogTitle>Kirim lampiran</DialogTitle>
                     <DialogDescription>Tempel atau tambah file lewat tombol +. Teks dikirim sebagai caption file pertama.</DialogDescription>
@@ -1695,7 +1704,7 @@ function onPaste(event: ClipboardEvent): void {
                     </Button>
                 </div>
 
-                <Textarea v-model="attachmentCaption" :disabled="attachmentSending" rows="2" placeholder="Tambah keterangan" />
+                <Textarea v-model="attachmentCaption" data-attachment-caption :disabled="attachmentSending" rows="2" placeholder="Tambah keterangan" />
 
                 <p v-if="sendError" class="text-[11px] text-destructive">
                     {{ sendError }}
