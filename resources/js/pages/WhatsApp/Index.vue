@@ -59,7 +59,7 @@ import { sync as deviceSyncRoute, readAll as deviceReadAllRoute } from '@/routes
 import { media as messageMedia, star as messageStarRoute } from '@/routes/app/whatsapp/messages';
 import { chatFilterOptions, useChatFilter } from '@/composables/useChatFilter';
 import { useChatMessages, type ReplyTarget } from '@/composables/useChatMessages';
-import { useChatNotifications } from '@/composables/useChatNotifications';
+import { setLocalUnreadTotal, syncNotificationState, type NotificationState } from '@/composables/useChatNotifications';
 import { useChatPoll } from '@/composables/useChatPoll';
 import { useChatScroll } from '@/composables/useChatScroll';
 import { reloadDevices, useDeviceActions } from '@/composables/useDeviceActions';
@@ -150,9 +150,12 @@ watch(
 
 const unreadTotal = ref(props.unreadTotal);
 
-useChatNotifications(
-    unreadTotal,
-    computed(() => props.device),
+watch(
+    () => props.unreadTotal,
+    (value) => {
+        unreadTotal.value = value;
+        setLocalUnreadTotal(value);
+    },
 );
 
 watch([() => props.activeChat?.id, () => props.messages], ([chatId, value]) => {
@@ -630,6 +633,11 @@ async function markChatUnread(chat: WhatsAppChat): Promise<void> {
 
     replaceChat(payload.chat);
 
+    if (!chat.is_archived) {
+        unreadTotal.value = Math.max(0, unreadTotal.value + (payload.chat.unread_count - chat.unread_count));
+        setLocalUnreadTotal(unreadTotal.value);
+    }
+
     if (chat.id === selectedChat.value?.id) {
         router.visit(`/app/whatsapp/${account.gowa_device_id}`, {
             preserveState: true,
@@ -656,6 +664,12 @@ async function toggleChatArchived(chat: WhatsAppChat): Promise<void> {
     );
 
     replaceChat(payload.chat);
+
+    if (payload.chat.is_archived !== chat.is_archived) {
+        const delta = payload.chat.is_archived ? -chat.unread_count : chat.unread_count;
+        unreadTotal.value = Math.max(0, unreadTotal.value + delta);
+        setLocalUnreadTotal(unreadTotal.value);
+    }
 }
 
 async function toggleChatPinned(chat: WhatsAppChat): Promise<void> {
@@ -687,6 +701,8 @@ async function markAllChatsRead(): Promise<void> {
 
     const payload = await http.post<{ chats: WhatsAppChat[] }>(deviceReadAllRoute.url({ device: account.gowa_device_id }));
 
+    const cleared = chatList.value.filter((chat) => !chat.is_archived).reduce((sum, chat) => sum + chat.unread_count, 0);
+
     chatListMutationVersion += 1;
     chatList.value = chatList.value.map((chat) => ({
         ...chat,
@@ -694,6 +710,8 @@ async function markAllChatsRead(): Promise<void> {
     }));
 
     mergeChatList(payload.chats.map((chat) => ({ ...chat, unread_count: 0 })));
+    unreadTotal.value = Math.max(0, unreadTotal.value - cleared);
+    setLocalUnreadTotal(unreadTotal.value);
 }
 
 function startChatSelection(): void {
@@ -730,7 +748,22 @@ async function runBulkChatAction(action: 'archive' | 'unarchive' | 'read' | 'unr
             chats: selectedChatJids.value,
         });
 
+        const beforeById = new Map(chatList.value.map((item) => [item.id, item]));
+        let unreadDelta = 0;
+
+        for (const updated of payload.chats) {
+            const before = beforeById.get(updated.id);
+
+            if (before !== undefined) {
+                const prevContribution = before.is_archived ? 0 : before.unread_count;
+                const nextContribution = updated.is_archived ? 0 : updated.unread_count;
+                unreadDelta += nextContribution - prevContribution;
+            }
+        }
+
         patchChats(payload.chats);
+        unreadTotal.value = Math.max(0, unreadTotal.value + unreadDelta);
+        setLocalUnreadTotal(unreadTotal.value);
         stopChatSelection();
     } finally {
         bulkProcessing.value = false;
@@ -1071,8 +1104,18 @@ type DeviceSyncPayload = {
     chats: WhatsAppChat[];
     gateway_available: boolean;
     device_status?: WhatsAppDeviceStatus;
-    unread_total: number;
-};
+} & NotificationState;
+
+function applyNotificationPayload(payload: DeviceSyncPayload): void {
+    unreadTotal.value = payload.unread_total;
+    syncNotificationState({
+        unread_total: payload.unread_total,
+        latest_unread_id: payload.latest_unread_id ?? null,
+        latest_unread_at: payload.latest_unread_at ?? null,
+        latest_incoming_id: payload.latest_incoming_id ?? null,
+        latest_incoming_at: payload.latest_incoming_at ?? null,
+    });
+}
 
 let chatListAbort: AbortController | null = null;
 let chatMessagesAbort: AbortController | null = null;
@@ -1148,7 +1191,7 @@ async function pollChatList(): Promise<void> {
         activeDeviceStatus.value = payload.device_status;
     }
 
-    unreadTotal.value = payload.unread_total;
+    applyNotificationPayload(payload);
 
     if (mutationVersion === chatListMutationVersion) {
         mergeChatList(payload.chats);
@@ -1211,6 +1254,13 @@ async function pollChatMessages(): Promise<void> {
 
     mergeMessages(payload.messages);
 
+    const prevChat = chatList.value.find((item) => item.id === payload.chat.id);
+
+    if (prevChat && !prevChat.is_archived && prevChat.unread_count > 0 && payload.chat.unread_count === 0) {
+        unreadTotal.value = Math.max(0, unreadTotal.value - prevChat.unread_count);
+        setLocalUnreadTotal(unreadTotal.value);
+    }
+
     if (mutationVersion === chatListMutationVersion) {
         mergeChatList(payload.chats);
     }
@@ -1247,7 +1297,7 @@ async function refreshFromGateway(): Promise<void> {
         activeDeviceStatus.value = payload.device_status;
     }
 
-    unreadTotal.value = payload.unread_total;
+    applyNotificationPayload(payload);
 
     if (mutationVersion === chatListMutationVersion) {
         mergeChatList(payload.chats);

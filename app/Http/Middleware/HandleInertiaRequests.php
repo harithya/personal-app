@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\WhatsAppDevice;
+use App\Services\WhatsApp\DeviceService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -54,6 +55,9 @@ class HandleInertiaRequests extends Middleware
                         'is_connected' => $device->isConnected(),
                     ])
                     ->all(),
+            'whatsappNotifications' => fn (): ?array => $request->user() === null
+                ? null
+                : app(DeviceService::class)->notificationState($request->user()),
             'flash' => [
                 'status' => fn (): ?string => $request->session()->get('status'),
             ],

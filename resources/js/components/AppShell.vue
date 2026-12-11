@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { onBeforeUnmount, watch } from 'vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { syncNotificationState, useGlobalChatNotifications, type NotificationState } from '@/composables/useChatNotifications';
+import { useChatPoll } from '@/composables/useChatPoll';
+import { http } from '@/lib/http';
+import { notifications as whatsappNotificationsRoute } from '@/routes/app/whatsapp';
 import { cn } from 'cn';
 
 const props = withDefaults(
@@ -16,6 +22,43 @@ const props = withDefaults(
         fullHeight: false,
     },
 );
+
+const page = usePage();
+useGlobalChatNotifications();
+
+watch(
+    () => page.props.whatsappNotifications as NotificationState | null | undefined,
+    (value) => {
+        if (value) {
+            syncNotificationState(value);
+        }
+    },
+    { immediate: true },
+);
+
+let notificationsAbort: AbortController | null = null;
+
+async function pollNotifications(): Promise<void> {
+    if (page.url.startsWith('/app/whatsapp/')) {
+        return;
+    }
+
+    notificationsAbort?.abort();
+    notificationsAbort = new AbortController();
+
+    const payload = await http.get<NotificationState>(whatsappNotificationsRoute.url(), {
+        signal: notificationsAbort.signal,
+    });
+
+    syncNotificationState(payload);
+}
+
+useChatPoll(pollNotifications, 6000, { runWhenHidden: true });
+
+onBeforeUnmount(() => {
+    notificationsAbort?.abort();
+    notificationsAbort = null;
+});
 </script>
 
 <template>

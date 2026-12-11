@@ -136,6 +136,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/app/whatsapp', [WhatsAppController::class, 'index'])->name('app.whatsapp');
 
+    Route::get('/app/whatsapp/notifications', [WhatsAppController::class, 'notifications'])->name('app.whatsapp.notifications');
+
     Route::get('/app/whatsapp/{device}', [WhatsAppController::class, 'device'])->name('app.whatsapp.device');
 
     Route::get('/app/whatsapp/{device}/{chat}', [WhatsAppController::class, 'chat'])->name('app.whatsapp.chat');

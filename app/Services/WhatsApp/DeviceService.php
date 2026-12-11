@@ -42,6 +42,20 @@ class DeviceService
         return $this->repository->totalUnread($user);
     }
 
+    /**
+     * @return array{
+     *     unread_total: int,
+     *     latest_unread_id: int|null,
+     *     latest_unread_at: string|null,
+     *     latest_incoming_id: int|null,
+     *     latest_incoming_at: string|null
+     * }
+     */
+    public function notificationState(User $user): array
+    {
+        return $this->repository->notificationState($user);
+    }
+
     public function create(User $user, string $name): WhatsAppDevice
     {
         $gowaDeviceId = $this->uniqueDeviceId($name);

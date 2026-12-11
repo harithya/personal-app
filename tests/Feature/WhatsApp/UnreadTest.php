@@ -280,3 +280,64 @@ test('archived chats do not count toward notification unread', function () {
             ->where('unreadTotal', 2)
             ->where('devices.0.unread_count', 7));
 });
+
+test('notifications endpoint returns global unread state and ignores archived chats', function () {
+    $first = WhatsAppDevice::factory()->create();
+    $second = WhatsAppDevice::factory()->create();
+
+    $activeChat = WhatsAppChat::factory()->for($first, 'device')->create(['unread_count' => 2]);
+    $unreadMessage = WhatsAppMessage::factory()->for($activeChat, 'chat')->create([
+        'direction' => 'incoming',
+        'sent_at' => now()->subMinute(),
+    ]);
+
+    $archivedChat = WhatsAppChat::factory()->for($second, 'device')->create([
+        'unread_count' => 5,
+        'archived_at' => now(),
+    ]);
+    WhatsAppMessage::factory()->for($archivedChat, 'chat')->create([
+        'direction' => 'incoming',
+        'sent_at' => now(),
+    ]);
+
+    $this->getJson(route('app.whatsapp.notifications'))
+        ->assertOk()
+        ->assertJsonPath('unread_total', 2)
+        ->assertJsonPath('latest_unread_id', $unreadMessage->id)
+        ->assertJsonPath('latest_incoming_id', $unreadMessage->id);
+});
+
+test('device sync includes latest unread and incoming ids', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create(['unread_count' => 1]);
+    $incoming = WhatsAppMessage::factory()->for($chat, 'chat')->create([
+        'direction' => 'incoming',
+        'sent_at' => now()->subMinute(),
+    ]);
+
+    Http::fake([
+        'http://gowa.test/chats*' => Http::response(['code' => 'SUCCESS', 'results' => ['data' => []]]),
+    ]);
+
+    $this->getJson(route('app.whatsapp.device.sync', ['device' => $device->gowa_device_id]))
+        ->assertOk()
+        ->assertJsonPath('unread_total', 1)
+        ->assertJsonPath('latest_unread_id', $incoming->id)
+        ->assertJsonPath('latest_incoming_id', $incoming->id);
+});
+
+test('inertia pages share global whatsapp notification state', function () {
+    $device = WhatsAppDevice::factory()->create();
+    $chat = WhatsAppChat::factory()->for($device, 'device')->create(['unread_count' => 3]);
+    $incoming = WhatsAppMessage::factory()->for($chat, 'chat')->create([
+        'direction' => 'incoming',
+        'sent_at' => now()->subMinute(),
+    ]);
+
+    $this->get(route('app.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('whatsappNotifications.unread_total', 3)
+            ->where('whatsappNotifications.latest_unread_id', $incoming->id)
+            ->where('whatsappNotifications.latest_incoming_id', $incoming->id));
+});

@@ -1,6 +1,6 @@
 {
-    "name": "Acme Inc.",
-    "short_name": "Acme",
+    "name": "WhatsApp Workspace",
+    "short_name": "WhatsApp",
     "description": "WhatsApp workspace for teams.",
     "start_url": "/app/whatsapp",
     "scope": "/",

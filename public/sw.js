@@ -28,6 +28,7 @@ self.addEventListener('push', (event) => {
     const options = {
         body: payload.body || 'Ada pesan baru.',
         tag: payload.tag || 'whatsapp-unread',
+        renotify: true,
         icon: '/icons/icon-192.png',
         badge: '/icons/icon-192.png',
         data: { url: payload.url || '/app/whatsapp' },
@@ -40,18 +41,26 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 
     const url = event.notification.data?.url || '/app/whatsapp';
+    const targetUrl = new URL(url, self.location.origin);
 
     event.waitUntil(
         self.clients
             .matchAll({ type: 'window', includeUncontrolled: true })
             .then((clients) => {
                 for (const client of clients) {
-                    if (client.url.includes(url) && 'focus' in client) {
+                    const clientUrl = new URL(client.url);
+
+                    if (
+                        clientUrl.origin === targetUrl.origin &&
+                        (clientUrl.pathname === targetUrl.pathname ||
+                            clientUrl.pathname.startsWith(`${targetUrl.pathname}/`)) &&
+                        'focus' in client
+                    ) {
                         return client.focus();
                     }
                 }
 
-                return self.clients.openWindow(url);
+                return self.clients.openWindow(targetUrl.href);
             }),
     );
 });

@@ -46,6 +46,11 @@ class WhatsAppController extends Controller
         return $this->render($request, device: $device, chat: $chat);
     }
 
+    public function notifications(Request $request): JsonResponse
+    {
+        return response()->json($this->devices->notificationState($request->user()));
+    }
+
     public function deviceSync(Request $request, string $device): JsonResponse
     {
         $deviceModel = $this->devices->findForUser($request->user(), $device);
@@ -57,7 +62,7 @@ class WhatsAppController extends Controller
             'chats' => ChatResource::collection($sync['chats'])->resolve(),
             'gateway_available' => $sync['gateway_available'],
             'device_status' => $deviceModel->status->value,
-            'unread_total' => $this->devices->totalUnread($request->user()),
+            ...$this->devices->notificationState($request->user()),
         ]);
     }
 
