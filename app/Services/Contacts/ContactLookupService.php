@@ -34,6 +34,21 @@ class ContactLookupService
         return $this->forUserId($userId)[$normalized] ?? null;
     }
 
+    public function resolveForJid(?int $userId, ?string $jid): ?Contact
+    {
+        if ($userId === null || $jid === null || $jid === '') {
+            return null;
+        }
+
+        $normalized = PhoneNormalizer::fromJid($jid);
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        return $this->forUserId($userId)[$normalized] ?? null;
+    }
+
     /**
      * @return array<string, Contact>
      */

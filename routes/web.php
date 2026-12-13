@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Contacts\ContactController;
+use App\Http\Controllers\Contacts\ContactImportController;
 use App\Http\Controllers\Contacts\ContactOrganizationController;
 use App\Http\Controllers\Contacts\ContactStatusController;
 use App\Http\Controllers\Dashboard\DashboardController;
@@ -50,6 +51,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/app/dashboard', [DashboardController::class, 'index'])->name('app.dashboard');
 
     Route::get('/app/contacts', [ContactController::class, 'index'])->name('app.contacts');
+    Route::get('/app/contacts/import/template', [ContactImportController::class, 'template'])->name('app.contacts.import.template');
+    Route::post('/app/contacts/import', [ContactImportController::class, 'store'])->name('app.contacts.import.store');
     Route::post('/app/contacts', [ContactController::class, 'store'])->name('app.contacts.store');
     Route::post('/app/contacts/bulk-delete', [ContactController::class, 'bulkDestroy'])->name('app.contacts.bulk-destroy');
     Route::patch('/app/contacts/{contact}', [ContactController::class, 'update'])->name('app.contacts.update');

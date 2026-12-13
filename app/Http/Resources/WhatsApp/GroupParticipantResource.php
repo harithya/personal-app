@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\WhatsApp;
 
+use App\Services\Contacts\ContactLookupService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,10 +18,12 @@ class GroupParticipantResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $contact = app(ContactLookupService::class)->resolveForJid($request->user()?->id, $this->resource['jid']);
+
         return [
             'jid' => $this->resource['jid'],
             'phone' => $this->resource['phone'],
-            'name' => $this->resource['name'],
+            'name' => $contact?->name ?? $this->resource['name'],
             'is_admin' => $this->resource['is_admin'],
         ];
     }

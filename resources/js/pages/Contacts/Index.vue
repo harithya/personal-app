@@ -6,6 +6,7 @@ import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhPlus, PhTrash, PhUs
 import AppShell from '@/components/AppShell.vue';
 import ContactDetail from '@/components/contacts/ContactDetail.vue';
 import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
+import ContactImportDialog from '@/components/contacts/ContactImportDialog.vue';
 import ContactLabelDialog from '@/components/contacts/ContactLabelDialog.vue';
 import ContactOrganizationDialog from '@/components/contacts/ContactOrganizationDialog.vue';
 import ContactListItem from '@/components/contacts/ContactListItem.vue';
@@ -13,6 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -46,6 +48,9 @@ const activeStatusId = ref<number | 'all'>('all');
 const activeOrganizationId = ref<number | null>(null);
 const labelDialogOpen = ref(false);
 const organizationDialogOpen = ref(false);
+const importDialogOpen = ref(false);
+const importResultOpen = ref(false);
+const importSummary = ref<{ imported: number; updated: number; skipped: number; skipped_rows: { row: number; label: string; reason: string }[] } | null>(null);
 const selectedId = ref<number | null>(null);
 const selectMode = ref(false);
 const selectedIds = ref<Set<number>>(new Set());
@@ -271,10 +276,15 @@ function lastContact(value: string | null): string {
 
     <AppShell title="Kontak" :padded="false" full-height>
         <template #actions>
-            <Button size="sm" type="button" class="gap-1" @click="openCreate">
-                <PhPlus class="size-3.5" />
-                Tambah kontak
-            </Button>
+            <div class="flex items-center gap-2">
+                <Button variant="outline" size="sm" type="button" @click="importDialogOpen = true">
+                    Import
+                </Button>
+                <Button size="sm" type="button" class="gap-1" @click="openCreate">
+                    <PhPlus class="size-3.5" />
+                    Tambah kontak
+                </Button>
+            </div>
         </template>
 
         <div class="relative flex min-h-0 flex-1">
@@ -457,6 +467,45 @@ function lastContact(value: string | null): string {
 
         <ContactEditDialog v-model:open="editOpen" :contact="editTarget" :statuses="statuses" :organizations="organizations" @save="saveContact" />
 
+        <ContactImportDialog
+            v-model:open="importDialogOpen"
+            @imported="
+                (payload) => {
+                    contacts = payload.contacts;
+                    statuses = payload.statuses;
+                    organizations = payload.organizations;
+                    if (payload.skipped > 0) {
+                        importSummary = payload;
+                        importResultOpen = true;
+                    }
+                }
+            " />
+
+        <Dialog v-model:open="importResultOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Hasil import kontak</DialogTitle>
+                    <DialogDescription v-if="importSummary">
+                        {{ importSummary.imported }} ditambahkan, {{ importSummary.updated }} diperbarui, {{ importSummary.skipped }} dilewati.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div v-if="importSummary && importSummary.skipped_rows.length > 0" class="max-h-64 overflow-y-auto rounded-xl border">
+                    <div class="border-b px-3 py-2 text-xs font-medium text-muted-foreground">Baris yang dilewati</div>
+                    <ul class="divide-y">
+                        <li v-for="item in importSummary.skipped_rows" :key="item.row" class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                            <span class="truncate font-medium">{{ item.label }} (Baris {{ item.row }})</span>
+                            <span class="shrink-0 text-destructive">{{ item.reason }}</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <DialogFooter>
+                    <Button type="button" @click="importResultOpen = false">Tutup</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
         <AlertDialog v-model:open="deleteOpen">
             <AlertDialogContent>
                 <AlertDialogHeader>
@@ -468,7 +517,7 @@ function lastContact(value: string | null): string {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Batal</AlertDialogCancel>
-                    <AlertDialogAction class="text-destructive-foreground bg-destructive hover:bg-destructive/90" @click="confirmDelete">Hapus</AlertDialogAction>
+                    <AlertDialogAction class="bg-destructive text-white hover:bg-destructive/90" @click="confirmDelete">Hapus</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

@@ -4,6 +4,7 @@ namespace App\Http\Resources\WhatsApp;
 
 use App\Enums\WhatsAppMessageDirection;
 use App\Enums\WhatsAppMessageStatus;
+use App\Services\Contacts\ContactLookupService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -35,12 +36,14 @@ class MessageResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $contact = app(ContactLookupService::class)->resolveForJid($request->user()?->id, $this->sender_jid);
+
         return [
             'id' => $this->id,
             'gowa_message_id' => $this->gowa_message_id,
             'direction' => $this->direction->value,
             'sender_jid' => $this->sender_jid,
-            'sender_name' => $this->sender_name,
+            'sender_name' => $contact?->name ?? $this->sender_name,
             'type' => $this->type,
             'body' => $this->body,
             'reply_to_message_id' => $this->reply_to_message_id,
