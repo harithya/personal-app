@@ -63,24 +63,30 @@ const deleting = ref(false);
 
 function onWindowKeydown(event: KeyboardEvent): void {
     if (
-        event.key === 'Escape' &&
-        selectMode.value &&
-        !editOpen.value &&
-        !deleteOpen.value &&
-        !labelDialogOpen.value &&
-        !organizationDialogOpen.value &&
-        !importDialogOpen.value &&
-        !importResultOpen.value
+        event.key !== 'Escape' ||
+        editOpen.value ||
+        deleteOpen.value ||
+        labelDialogOpen.value ||
+        organizationDialogOpen.value ||
+        importDialogOpen.value ||
+        importResultOpen.value
     ) {
+        return;
+    }
+
+    if (selectMode.value) {
         cancelSelection();
+
+        return;
+    }
+
+    if (selectedId.value !== null) {
+        closeDetail();
     }
 }
 
 onMounted(() => {
     window.addEventListener('keydown', onWindowKeydown);
-    if (window.matchMedia('(min-width: 1024px)').matches) {
-        selectedId.value = contacts.value[0]?.id ?? null;
-    }
 });
 
 onBeforeUnmount(() => {
