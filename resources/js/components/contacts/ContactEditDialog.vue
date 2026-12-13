@@ -17,6 +17,8 @@ const props = defineProps<{
     contact: WhatsAppContact | null;
     statuses: ContactStatusItem[];
     organizations: ContactOrganizationItem[];
+    defaultName?: string;
+    defaultPhone?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -49,9 +51,9 @@ watch(
 
         error.value = null;
         saving.value = false;
-        name.value = props.contact?.name ?? '';
+        name.value = props.contact?.name ?? props.defaultName ?? '';
         avatarUrl.value = props.contact?.avatar_url ?? null;
-        phone.value = props.contact?.phone ?? '';
+        phone.value = props.contact?.phone ?? props.defaultPhone ?? '';
         contactOrganizationId.value = props.contact?.contact_organization_id ?? null;
         email.value = props.contact?.email ?? '';
         contactStatusId.value = props.contact?.contact_status_id ?? props.statuses[0]?.id ?? null;

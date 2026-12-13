@@ -2078,6 +2078,7 @@ function onPaste(event: ClipboardEvent): void {
             :info="chatInfo"
             :loading="chatInfoLoading"
             :error="chatInfoError"
+            @contact-saved="() => { if (selectedAccount && selectedChat) { void loadChatInfo(selectedAccount.gowa_device_id, selectedChat.jid); void pollChatList(); } }"
             @preview="openLightbox" />
 
         <Dialog v-model:open="lightboxOpen">

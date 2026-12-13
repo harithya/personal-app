@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Download, FileText, ImageOff, Play } from '@lucide/vue';
-import { PhBuildingOffice, PhEnvelopeSimple, PhNote, PhPhone } from '@phosphor-icons/vue';
+import { PhBuildingOffice, PhEnvelopeSimple, PhPhone, PhUserPlus } from '@phosphor-icons/vue';
 import { computed, ref, watch } from 'vue';
+import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
 import ContactStatusBadge from '@/components/contacts/ContactStatusBadge.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChatAvatar } from '@/composables/useChatAvatar';
@@ -24,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     'update:open': [value: boolean];
     preview: [message: WhatsAppMessage];
+    'contact-saved': [];
 }>();
 
 const formatter = useWhatsAppFormat();
@@ -31,7 +34,14 @@ const chatAvatar = useChatAvatar();
 const failedMedia = ref(new Set<number>());
 
 const savedContact = computed(() => props.info?.contact?.contact ?? null);
+const statuses = computed(() => props.info?.statuses ?? []);
+const organizations = computed(() => props.info?.organizations ?? []);
 const activeTab = ref<'info' | 'media' | 'documents'>('info');
+const addContactOpen = ref(false);
+
+function onContactSaved(): void {
+    emit('contact-saved');
+}
 
 const isOpen = computed({
     get: () => props.open,
@@ -160,6 +170,13 @@ watch(
                             </p>
                         </div>
 
+                        <div v-if="!chat?.is_group && !savedContact">
+                            <Button variant="secondary" size="sm" type="button" class="w-full gap-1.5" @click="addContactOpen = true">
+                                <PhUserPlus weight="duotone" class="size-4" />
+                                Simpan ke Kontak
+                            </Button>
+                        </div>
+
                         <section v-if="chat?.is_group && participants.length > 0">
                             <h3 class="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Anggota ({{ participants.length }})</h3>
                             <ul class="flex flex-col gap-0.5">
@@ -232,4 +249,13 @@ watch(
             </div>
         </SheetContent>
     </Sheet>
+
+    <ContactEditDialog
+        v-model:open="addContactOpen"
+        :contact="null"
+        :default-name="chat?.name ?? ''"
+        :default-phone="info?.contact?.phone ?? null"
+        :statuses="statuses"
+        :organizations="organizations"
+        @save="onContactSaved" />
 </template>

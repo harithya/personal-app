@@ -163,4 +163,6 @@ export type WhatsAppChatInfo = {
     media: WhatsAppMessage[];
     documents: WhatsAppMessage[];
     participants: WhatsAppGroupParticipant[];
+    statuses?: { id: number; name: string; color: WhatsAppLabelColor; hex: string; sort_order: number }[];
+    organizations?: { id: number; name: string }[];
 };
