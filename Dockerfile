@@ -9,16 +9,25 @@ FROM php:8.4-fpm-alpine AS php
 
 RUN apk add --no-cache \
         ca-certificates \
+        freetype \
         icu-libs \
+        libjpeg-turbo \
+        libpng \
+        libwebp \
         libzip \
         oniguruma \
         su-exec \
     && apk add --no-cache --virtual .build-deps \
         $PHPIZE_DEPS \
+        freetype-dev \
         icu-dev \
-        oniguruma-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
         libzip-dev \
-    && docker-php-ext-install -j"$(nproc)" pdo_mysql mbstring bcmath zip intl \
+        oniguruma-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql mbstring bcmath zip intl gd \
     && apk del .build-deps
 
 WORKDIR /var/www/html
