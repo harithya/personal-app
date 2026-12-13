@@ -41,6 +41,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Textarea } from '@/components/ui/textarea';
 import ChatInfoPanel from '@/components/whatsapp/ChatInfoPanel.vue';
+import ContactStatusBadge from '@/components/contacts/ContactStatusBadge.vue';
 import BulkChatLabelDialog from '@/components/whatsapp/BulkChatLabelDialog.vue';
 import ChatLabelFilter from '@/components/whatsapp/ChatLabelFilter.vue';
 import ChatLabelDialog from '@/components/whatsapp/ChatLabelDialog.vue';
@@ -482,7 +483,7 @@ watch(
 
 const selectedAccount = computed(() => props.activeDevice);
 const selectedChat = computed(() => props.activeChat);
-const activeChatAvatar = computed(() => (selectedChat.value === null ? undefined : chatAvatar.url(selectedAccount.value?.gowa_device_id, selectedChat.value.jid)));
+const activeChatAvatar = computed(() => (selectedChat.value === null ? undefined : chatAvatarUrl(selectedChat.value)));
 const { info: chatInfo, loading: chatInfoLoading, error: chatInfoError, load: loadChatInfo, reset: resetChatInfo } = useChatInfo();
 
 watch(chatInfoOpen, (open) => {
@@ -1101,7 +1102,7 @@ function mediaUrl(message: WhatsAppMessage): string | undefined {
 }
 
 function chatAvatarUrl(chat: WhatsAppChat): string | undefined {
-    return chatAvatar.url(selectedAccount.value?.gowa_device_id, chat.jid);
+    return chat.avatar_url ?? chatAvatar.url(selectedAccount.value?.gowa_device_id, chat.jid);
 }
 
 function chatHref(chat: WhatsAppChat): string {
@@ -1659,6 +1660,7 @@ function onPaste(event: ClipboardEvent): void {
                                 :avatar="chatAvatarUrl(item)"
                                 :unread="item.unread_count"
                                 :labels="item.labels"
+                                :contact-status="item.contact_status ?? null"
                                 :pinned="item.is_pinned"
                                 :active="item.id === selectedChat?.id"
                                 selectable
@@ -1674,6 +1676,7 @@ function onPaste(event: ClipboardEvent): void {
                                         :avatar="chatAvatarUrl(item)"
                                         :unread="item.unread_count"
                                         :labels="item.labels"
+                                        :contact-status="item.contact_status ?? null"
                                         :pinned="item.is_pinned"
                                         :href="chatHref(item)"
                                         :active="item.id === selectedChat?.id" />
@@ -1741,7 +1744,8 @@ function onPaste(event: ClipboardEvent): void {
                             {{ formatter.chatSubtitle(selectedChat.jid, selectedChat.is_group) }}
                         </p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-0.5">
+                    <div class="flex shrink-0 items-center gap-1">
+                        <ContactStatusBadge v-if="selectedChat.contact_status" :status="selectedChat.contact_status" class="mr-1 h-5 shrink-0 px-2 text-[10px]" />
                         <Button variant="ghost" size="icon-sm" type="button" aria-label="Cari pesan" :aria-expanded="messageSearchOpen" @click="toggleMessageSearch">
                             <PhMagnifyingGlass weight="duotone" />
                         </Button>

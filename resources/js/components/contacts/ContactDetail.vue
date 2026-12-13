@@ -23,7 +23,7 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
 </script>
 
 <template>
-    <div class="flex h-full min-h-0 flex-col">
+    <div class="flex h-full min-h-0 w-full flex-1 flex-col">
         <div class="flex items-center gap-2 border-b px-4 py-3 lg:hidden">
             <Button variant="ghost" size="icon-sm" type="button" aria-label="Kembali ke daftar kontak" @click="emit('back')">
                 <PhArrowLeft />
@@ -43,7 +43,7 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                         </Avatar>
                         <div class="min-w-0">
                             <h2 class="truncate text-xl font-semibold">{{ props.contact.name }}</h2>
-                            <div class="mt-1">
+                            <div v-if="props.contact.status" class="mt-1">
                                 <ContactStatusBadge :status="props.contact.status" />
                             </div>
                         </div>
@@ -81,7 +81,7 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                             <PhBuildingOffice weight="duotone" :size="18" class="mt-0.5 shrink-0 text-muted-foreground" />
                             <div class="min-w-0">
                                 <dt class="text-xs text-muted-foreground">Organisasi</dt>
-                                <dd class="mt-0.5 truncate text-sm">{{ props.contact.company ?? 'Belum diisi' }}</dd>
+                                <dd class="mt-0.5 truncate text-sm">{{ props.contact.organization?.name ?? 'Belum diisi' }}</dd>
                             </div>
                         </div>
                         <div class="flex items-start gap-3 px-4 py-3">
@@ -92,21 +92,6 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                             </div>
                         </div>
                     </dl>
-                </div>
-
-                <div v-if="props.contact.labels.length" class="rounded-xl border bg-card">
-                    <div class="border-b px-4 py-3">
-                        <h3 class="text-sm font-medium">Label</h3>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5 px-4 py-3">
-                        <span
-                            v-for="label in props.contact.labels"
-                            :key="label.id"
-                            :style="{ backgroundColor: `${label.hex}1f`, color: label.hex }"
-                            class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium">
-                            {{ label.name }}
-                        </span>
-                    </div>
                 </div>
 
                 <div class="rounded-xl border bg-card">

@@ -2,9 +2,11 @@
 import { Link } from '@inertiajs/vue3';
 import { Check, Pin } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import ContactStatusBadge from '@/components/contacts/ContactStatusBadge.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from 'cn';
+import type { ContactStatusItem } from '@/types/contacts';
 import type { WhatsAppLabel } from '@/types/whatsapp';
 
 const props = withDefaults(
@@ -19,6 +21,7 @@ const props = withDefaults(
         online?: boolean;
         active?: boolean;
         pinned?: boolean;
+        contactStatus?: ContactStatusItem | null;
         labels?: WhatsAppLabel[];
         selectable?: boolean;
         selected?: boolean;
@@ -30,6 +33,7 @@ const props = withDefaults(
         online: false,
         active: false,
         pinned: false,
+        contactStatus: null,
         labels: () => [],
         selectable: false,
         selected: false,
@@ -108,7 +112,10 @@ onBeforeUnmount(() => observer?.disconnect());
         </div>
         <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
-                <span :class="props.unread ? 'font-semibold' : 'font-medium'" class="truncate text-sm">{{ props.name }}</span>
+                <div class="flex min-w-0 items-center gap-1.5">
+                    <span :class="props.unread ? 'font-semibold' : 'font-medium'" class="truncate text-sm">{{ props.name }}</span>
+                    <ContactStatusBadge v-if="props.contactStatus" :status="props.contactStatus" class="h-4 shrink-0 px-1.5 text-[9px]" />
+                </div>
                 <span class="flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
                     <Pin v-if="props.pinned" class="size-3" aria-label="Disematkan" />
                     {{ props.time }}

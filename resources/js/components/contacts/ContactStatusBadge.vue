@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { cn } from 'cn';
-import { contactStatus } from '@/lib/contact-status';
-import type { ContactStatus } from '@/types/contacts';
+import type { ContactStatusItem } from '@/types/contacts';
 
 const props = defineProps<{
-    status: ContactStatus;
+    status: ContactStatusItem;
     class?: string;
 }>();
-
-const option = computed(() => contactStatus(props.status));
 </script>
 
 <template>
-    <Badge variant="secondary" :class="cn('border-transparent', option.class, props.class)">
-        {{ option.label }}
+    <Badge
+        variant="secondary"
+        :class="cn('border-transparent', props.class)"
+        :style="{
+            backgroundColor: `${props.status.hex}1a`,
+            color: props.status.hex,
+        }">
+        {{ props.status.name }}
     </Badge>
 </template>

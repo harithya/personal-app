@@ -6,40 +6,38 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import LabelColorPicker from '@/components/whatsapp/LabelColorPicker.vue';
-import { labelColors } from '@/lib/whatsapp-labels';
-import type { WhatsAppLabel, WhatsAppLabelColor } from '@/types/whatsapp';
+import { http } from '@/lib/http';
+import type { ContactStatusItem } from '@/types/contacts';
+import type { WhatsAppLabelColor } from '@/types/whatsapp';
 
 const props = withDefaults(
     defineProps<{
         open: boolean;
-        labels: WhatsAppLabel[];
+        labels: ContactStatusItem[];
         title?: string;
         description?: string;
         itemLabel?: string;
     }>(),
     {
-        title: 'Label kontak',
-        description: 'Kelola label untuk mengelompokkan kontak.',
-        itemLabel: 'Label',
+        title: 'Status kontak',
+        description: 'Kelola status untuk mengelompokkan kontak.',
+        itemLabel: 'Status',
     },
 );
 
 const emit = defineEmits<{
     (e: 'update:open', value: boolean): void;
-    (e: 'update:labels', value: WhatsAppLabel[]): void;
+    (e: 'update:labels', value: ContactStatusItem[]): void;
 }>();
 
-const draftLabels = ref<WhatsAppLabel[]>([]);
+const draftLabels = ref<ContactStatusItem[]>([]);
 const creating = ref(false);
 const draftName = ref('');
 const draftColor = ref<WhatsAppLabelColor>('blue');
 const editingId = ref<number | null>(null);
 const editName = ref('');
 const editColor = ref<WhatsAppLabelColor>('blue');
-
-function hexFor(color: WhatsAppLabelColor): string {
-    return labelColors.find((option) => option.value === color)?.hex ?? '#3b82f6';
-}
+const busy = ref(false);
 
 function resetForm(): void {
     creating.value = false;
@@ -65,31 +63,37 @@ function startCreate(): void {
     draftColor.value = 'blue';
 }
 
-function create(): void {
+async function create(): Promise<void> {
     const name = draftName.value.trim();
 
-    if (name === '') {
+    if (name === '' || busy.value) {
         return;
     }
 
-    const ids = draftLabels.value.map((label) => label.id);
-    const nextId = Math.min(0, ...ids) - 1;
+    busy.value = true;
 
-    draftLabels.value.push({ id: nextId, name, color: draftColor.value, hex: hexFor(draftColor.value) });
-    resetForm();
+    try {
+        const payload = await http.post<{ status: ContactStatusItem }>('/app/contacts/statuses', {
+            name,
+            color: draftColor.value,
+        });
+        draftLabels.value.push(payload.status);
+        emit('update:labels', [...draftLabels.value]);
+        resetForm();
+    } finally {
+        busy.value = false;
+    }
 }
 
-function startEdit(label: WhatsAppLabel): void {
+function startEdit(label: ContactStatusItem): void {
     editingId.value = label.id;
     editName.value = label.name;
     editColor.value = label.color;
     creating.value = false;
 }
 
-function saveEdit(): void {
-    const label = draftLabels.value.find((item) => item.id === editingId.value);
-
-    if (label === undefined) {
+async function saveEdit(): Promise<void> {
+    if (editingId.value === null || busy.value) {
         return;
     }
 
@@ -99,21 +103,42 @@ function saveEdit(): void {
         return;
     }
 
-    label.name = name;
-    label.color = editColor.value;
-    label.hex = hexFor(editColor.value);
-    resetForm();
+    busy.value = true;
+
+    try {
+        const payload = await http.patch<{ status: ContactStatusItem }>(`/app/contacts/statuses/${editingId.value}`, {
+            name,
+            color: editColor.value,
+        });
+        draftLabels.value = draftLabels.value.map((item) => (item.id === payload.status.id ? payload.status : item));
+        emit('update:labels', [...draftLabels.value]);
+        resetForm();
+    } finally {
+        busy.value = false;
+    }
 }
 
-function remove(label: WhatsAppLabel): void {
-    draftLabels.value = draftLabels.value.filter((item) => item.id !== label.id);
+async function remove(label: ContactStatusItem): Promise<void> {
+    if (busy.value) {
+        return;
+    }
+
+    busy.value = true;
+
+    try {
+        await http.delete(`/app/contacts/statuses/${label.id}`);
+        draftLabels.value = draftLabels.value.filter((item) => item.id !== label.id);
+        emit('update:labels', [...draftLabels.value]);
+
+        if (editingId.value === label.id) {
+            resetForm();
+        }
+    } finally {
+        busy.value = false;
+    }
 }
 
 function close(): void {
-    emit(
-        'update:labels',
-        draftLabels.value.map((label) => ({ ...label })),
-    );
     emit('update:open', false);
 }
 </script>
@@ -132,11 +157,11 @@ function close(): void {
                         <div v-if="editingId === label.id" class="py-1">
                             <div class="flex items-center gap-2">
                                 <LabelColorPicker v-model="editColor" />
-                                <Input v-model="editName" class="h-7 flex-1 text-sm" maxlength="40" @keydown.enter.prevent="saveEdit" @keydown.esc.prevent="resetForm" />
-                                <Button variant="ghost" size="icon-xs" type="button" aria-label="Simpan perubahan" @click="saveEdit">
+                                <Input v-model="editName" class="h-7 flex-1 text-sm" maxlength="40" :disabled="busy" @keydown.enter.prevent="saveEdit" @keydown.esc.prevent="resetForm" />
+                                <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" aria-label="Simpan perubahan" @click="saveEdit">
                                     <Check />
                                 </Button>
-                                <Button variant="ghost" size="icon-xs" type="button" aria-label="Batalkan perubahan" @click="resetForm">
+                                <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" aria-label="Batalkan perubahan" @click="resetForm">
                                     <X />
                                 </Button>
                             </div>
@@ -172,15 +197,13 @@ function close(): void {
                     </li>
                 </ul>
 
-                <p v-else-if="!creating" class="px-3 py-6 text-center text-xs text-muted-foreground">Belum ada {{ props.itemLabel.toLowerCase() }}.</p>
-
                 <div v-if="creating" class="flex items-center gap-2.5 px-3 py-2">
                     <LabelColorPicker v-model="draftColor" />
-                    <Input v-model="draftName" class="h-7 flex-1 text-sm" :placeholder="`${props.itemLabel} baru`" maxlength="40" autofocus @keydown.enter.prevent="create" />
-                    <Button variant="ghost" size="icon-xs" type="button" :disabled="draftName.trim() === ''" :aria-label="`Tambah ${props.itemLabel.toLowerCase()}`" @click="create">
+                    <Input v-model="draftName" class="h-7 flex-1 text-sm" :placeholder="`${props.itemLabel} baru`" maxlength="40" autofocus :disabled="busy" @keydown.enter.prevent="create" />
+                    <Button variant="ghost" size="icon-xs" type="button" :disabled="busy || draftName.trim() === ''" :aria-label="`Tambah ${props.itemLabel.toLowerCase()}`" @click="create">
                         <Check />
                     </Button>
-                    <Button variant="ghost" size="icon-xs" type="button" :aria-label="`Batalkan ${props.itemLabel.toLowerCase()} baru`" @click="resetForm">
+                    <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" :aria-label="`Batalkan ${props.itemLabel.toLowerCase()} baru`" @click="resetForm">
                         <X />
                     </Button>
                 </div>
@@ -195,8 +218,8 @@ function close(): void {
                 </button>
             </div>
 
-            <DialogFooter class="border-t px-4 py-3">
-                <Button variant="outline" size="sm" type="button" @click="close">Selesai</Button>
+            <DialogFooter class="border-t px-5 py-3">
+                <Button type="button" @click="close">Selesai</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>

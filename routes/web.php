@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Contacts\ContactController;
+use App\Http\Controllers\Contacts\ContactOrganizationController;
+use App\Http\Controllers\Contacts\ContactStatusController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\ImageUploadController;
 use App\Http\Controllers\Settings\PasswordController;
@@ -48,6 +50,16 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/app/dashboard', [DashboardController::class, 'index'])->name('app.dashboard');
 
     Route::get('/app/contacts', [ContactController::class, 'index'])->name('app.contacts');
+    Route::post('/app/contacts', [ContactController::class, 'store'])->name('app.contacts.store');
+    Route::post('/app/contacts/bulk-delete', [ContactController::class, 'bulkDestroy'])->name('app.contacts.bulk-destroy');
+    Route::patch('/app/contacts/{contact}', [ContactController::class, 'update'])->name('app.contacts.update');
+    Route::delete('/app/contacts/{contact}', [ContactController::class, 'destroy'])->name('app.contacts.destroy');
+    Route::post('/app/contacts/statuses', [ContactStatusController::class, 'store'])->name('app.contacts.statuses.store');
+    Route::patch('/app/contacts/statuses/{status}', [ContactStatusController::class, 'update'])->name('app.contacts.statuses.update');
+    Route::delete('/app/contacts/statuses/{status}', [ContactStatusController::class, 'destroy'])->name('app.contacts.statuses.destroy');
+    Route::post('/app/contacts/organizations', [ContactOrganizationController::class, 'store'])->name('app.contacts.organizations.store');
+    Route::patch('/app/contacts/organizations/{organization}', [ContactOrganizationController::class, 'update'])->name('app.contacts.organizations.update');
+    Route::delete('/app/contacts/organizations/{organization}', [ContactOrganizationController::class, 'destroy'])->name('app.contacts.organizations.destroy');
 
     Route::get('/app/settings', [SettingsController::class, 'index'])->name('app.settings');
 

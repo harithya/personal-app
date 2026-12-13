@@ -74,6 +74,8 @@ export type WhatsAppChat = {
     id: number;
     jid: string;
     name: string;
+    avatar_url: string | null;
+    contact_status?: { id: number; name: string; color: WhatsAppLabelColor; hex: string; sort_order: number } | null;
     is_group: boolean;
     unread_count: number;
     last_message_preview: string | null;
@@ -134,10 +136,19 @@ export type WhatsAppContact = {
     id: number;
     jid: string;
     name: string;
+    avatar_url: string | null;
+    contact_status?: { id: number; name: string; color: WhatsAppLabelColor; hex: string; sort_order: number } | null;
     is_group: boolean;
     phone: string | null;
     unread_count: number;
     last_message_at: string | null;
+    contact?: {
+        id: number;
+        status: { id: number; name: string; color: WhatsAppLabelColor; hex: string; sort_order: number } | null;
+        organization: { id: number; name: string } | null;
+        email: string | null;
+        notes: string | null;
+    } | null;
 };
 
 export type WhatsAppGroupParticipant = {

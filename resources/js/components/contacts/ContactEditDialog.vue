@@ -9,12 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
-import { contactStatus, contactStatuses } from '@/lib/contact-status';
-import type { ContactStatus, WhatsAppContact } from '@/types/contacts';
+import { HttpError, http } from '@/lib/http';
+import type { ContactOrganizationItem, ContactStatusItem, WhatsAppContact } from '@/types/contacts';
 
 const props = defineProps<{
     open: boolean;
     contact: WhatsAppContact | null;
+    statuses: ContactStatusItem[];
+    organizations: ContactOrganizationItem[];
 }>();
 
 const emit = defineEmits<{
@@ -27,13 +29,16 @@ const formatter = useWhatsAppFormat();
 const name = ref('');
 const avatarUrl = ref<string | null>(null);
 const phone = ref('');
-const company = ref('');
+const contactOrganizationId = ref<number | null>(null);
 const email = ref('');
-const status = ref<ContactStatus>('lead');
+const contactStatusId = ref<number | null>(null);
 const notes = ref('');
+const saving = ref(false);
+const error = ref<string | null>(null);
 
 const initials = computed(() => formatter.initials(name.value || props.contact?.name || ''));
-const selectedStatus = computed(() => contactStatus(status.value));
+const selectedStatus = computed(() => props.statuses.find((item) => item.id === contactStatusId.value) ?? null);
+const selectedOrganization = computed(() => props.organizations.find((item) => item.id === contactOrganizationId.value) ?? null);
 
 watch(
     () => props.open,
@@ -42,46 +47,48 @@ watch(
             return;
         }
 
+        error.value = null;
+        saving.value = false;
         name.value = props.contact?.name ?? '';
         avatarUrl.value = props.contact?.avatar_url ?? null;
         phone.value = props.contact?.phone ?? '';
-        company.value = props.contact?.company ?? '';
+        contactOrganizationId.value = props.contact?.contact_organization_id ?? null;
         email.value = props.contact?.email ?? '';
-        status.value = props.contact?.status ?? 'lead';
+        contactStatusId.value = props.contact?.contact_status_id ?? props.statuses[0]?.id ?? null;
         notes.value = props.contact?.notes ?? '';
     },
 );
 
-function submit(): void {
-    if (name.value.trim() === '') {
+async function submit(): Promise<void> {
+    if (name.value.trim() === '' || saving.value) {
         return;
     }
 
-    const base: WhatsAppContact = props.contact ?? {
-        id: Date.now(),
-        name: '',
-        avatar_url: null,
-        phone: null,
-        email: null,
-        company: null,
-        status: 'lead',
-        labels: [],
-        notes: null,
-        last_contact_at: null,
-        chat_url: null,
-    };
+    saving.value = true;
+    error.value = null;
 
-    emit('save', {
-        ...base,
+    const payload = {
         name: name.value.trim(),
         avatar_url: avatarUrl.value,
         phone: phone.value.trim() === '' ? null : phone.value.trim(),
-        company: company.value.trim() === '' ? null : company.value.trim(),
+        contact_organization_id: contactOrganizationId.value,
         email: email.value.trim() === '' ? null : email.value.trim(),
-        status: status.value,
+        contact_status_id: contactStatusId.value,
         notes: notes.value.trim() === '' ? null : notes.value.trim(),
-    });
-    emit('update:open', false);
+    };
+
+    try {
+        const response = props.contact
+            ? await http.patch<{ contact: WhatsAppContact }>(`/app/contacts/${props.contact.id}`, payload)
+            : await http.post<{ contact: WhatsAppContact }>('/app/contacts', payload);
+
+        emit('save', response.contact);
+        emit('update:open', false);
+    } catch (exception) {
+        error.value = exception instanceof HttpError ? exception.firstError('phone') || exception.firstError('name') || exception.message : 'Gagal menyimpan kontak.';
+    } finally {
+        saving.value = false;
+    }
 }
 </script>
 
@@ -94,45 +101,64 @@ function submit(): void {
             </DialogHeader>
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
-                <ImagePicker v-model="avatarUrl" :aspect-ratio="1" folder="contacts" :fallback-text="initials" />
+                <ImagePicker v-model="avatarUrl" :aspect-ratio="1" folder="contacts" :fallback-text="initials" :disabled="saving" />
 
                 <div class="grid gap-2">
                     <Label for="contact-name">Nama</Label>
-                    <Input id="contact-name" v-model="name" placeholder="Nama kontak" />
+                    <Input id="contact-name" v-model="name" placeholder="Nama kontak" :disabled="saving" />
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="contact-phone">Nomor</Label>
-                        <Input id="contact-phone" v-model="phone" placeholder="+62 812-3456-7890" />
+                        <Input id="contact-phone" v-model="phone" placeholder="+62 812-3456-7890" :disabled="saving" />
                     </div>
                     <div class="grid gap-2">
-                        <Label for="contact-company">Organisasi</Label>
-                        <Input id="contact-company" v-model="company" placeholder="Nama organisasi" />
+                        <Label for="contact-organization">Organisasi</Label>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button id="contact-organization" variant="ghost" type="button" :disabled="saving" class="h-9 w-full justify-between rounded-3xl border border-transparent bg-input/50 px-3 py-1 font-normal hover:bg-input/70">
+                                    <span class="truncate">{{ selectedOrganization?.name ?? 'Tanpa organisasi' }}</span>
+                                    <ChevronDown class="size-4 shrink-0 text-muted-foreground" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" class="w-[var(--reka-dropdown-menu-trigger-width)] rounded-xl">
+                                <DropdownMenuItem :class="contactOrganizationId === null ? 'bg-accent' : ''" @select="contactOrganizationId = null">
+                                    Tanpa organisasi
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    v-for="org in props.organizations"
+                                    :key="org.id"
+                                    :class="contactOrganizationId === org.id ? 'bg-accent' : ''"
+                                    @select="contactOrganizationId = org.id">
+                                    {{ org.name }}
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="contact-email">Email</Label>
-                        <Input id="contact-email" v-model="email" type="email" placeholder="nama@email.com" />
+                        <Input id="contact-email" v-model="email" type="email" placeholder="nama@email.com" :disabled="saving" />
                     </div>
                     <div class="grid gap-2">
                         <Label for="contact-status">Status</Label>
                         <DropdownMenu>
                             <DropdownMenuTrigger as-child>
-                                <Button id="contact-status" variant="ghost" type="button" class="h-9 w-full justify-between rounded-3xl border border-transparent bg-input/50 px-3 py-1 font-normal hover:bg-input/70">
-                                    <span>{{ selectedStatus.label }}</span>
-                                    <ChevronDown class="size-4 text-muted-foreground" />
+                                <Button id="contact-status" variant="ghost" type="button" :disabled="saving" class="h-9 w-full justify-between rounded-3xl border border-transparent bg-input/50 px-3 py-1 font-normal hover:bg-input/70">
+                                    <span class="truncate">{{ selectedStatus?.name ?? 'Pilih status' }}</span>
+                                    <ChevronDown class="size-4 shrink-0 text-muted-foreground" />
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" class="w-[var(--reka-dropdown-menu-trigger-width)] rounded-xl">
                                 <DropdownMenuItem
-                                    v-for="option in contactStatuses"
-                                    :key="option.value"
-                                    :class="status === option.value ? 'bg-accent' : ''"
-                                    @select="status = option.value">
-                                    {{ option.label }}
+                                    v-for="option in props.statuses"
+                                    :key="option.id"
+                                    :class="contactStatusId === option.id ? 'bg-accent' : ''"
+                                    @select="contactStatusId = option.id">
+                                    {{ option.name }}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -141,12 +167,14 @@ function submit(): void {
 
                 <div class="grid gap-2">
                     <Label for="contact-notes">Catatan</Label>
-                    <Textarea id="contact-notes" v-model="notes" placeholder="Catatan tentang kontak ini" />
+                    <Textarea id="contact-notes" v-model="notes" placeholder="Catatan tentang kontak ini" :disabled="saving" />
                 </div>
 
+                <p v-if="error" class="text-xs text-destructive">{{ error }}</p>
+
                 <DialogFooter>
-                    <Button variant="outline" type="button" @click="emit('update:open', false)">Batal</Button>
-                    <Button type="submit" :disabled="name.trim() === ''">Simpan</Button>
+                    <Button variant="outline" type="button" :disabled="saving" @click="emit('update:open', false)">Batal</Button>
+                    <Button type="submit" :disabled="saving || name.trim() === ''">Simpan</Button>
                 </DialogFooter>
             </form>
         </DialogContent>

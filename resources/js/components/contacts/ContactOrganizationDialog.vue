@@ -5,27 +5,30 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { http } from '@/lib/http';
+import type { ContactOrganizationItem } from '@/types/contacts';
 
 const props = defineProps<{
     open: boolean;
-    organizations: string[];
+    organizations: ContactOrganizationItem[];
 }>();
 
 const emit = defineEmits<{
     (e: 'update:open', value: boolean): void;
-    (e: 'update:organizations', value: string[]): void;
+    (e: 'update:organizations', value: ContactOrganizationItem[]): void;
 }>();
 
-const draftOrganizations = ref<string[]>([]);
+const draftOrganizations = ref<ContactOrganizationItem[]>([]);
 const creating = ref(false);
 const draftName = ref('');
-const editingIndex = ref<number | null>(null);
+const editingId = ref<number | null>(null);
 const editName = ref('');
+const busy = ref(false);
 
 function resetForm(): void {
     creating.value = false;
     draftName.value = '';
-    editingIndex.value = null;
+    editingId.value = null;
     editName.value = '';
 }
 
@@ -33,7 +36,7 @@ watch(
     () => props.open,
     (open) => {
         if (open) {
-            draftOrganizations.value = [...props.organizations];
+            draftOrganizations.value = props.organizations.map((org) => ({ ...org }));
             resetForm();
         }
     },
@@ -41,29 +44,37 @@ watch(
 
 function startCreate(): void {
     creating.value = true;
-    editingIndex.value = null;
+    editingId.value = null;
     draftName.value = '';
 }
 
-function create(): void {
+async function create(): Promise<void> {
     const name = draftName.value.trim();
 
-    if (name === '' || draftOrganizations.value.includes(name)) {
+    if (name === '' || busy.value) {
         return;
     }
 
-    draftOrganizations.value.push(name);
-    resetForm();
+    busy.value = true;
+
+    try {
+        const payload = await http.post<{ organization: ContactOrganizationItem }>('/app/contacts/organizations', { name });
+        draftOrganizations.value.push(payload.organization);
+        emit('update:organizations', [...draftOrganizations.value]);
+        resetForm();
+    } finally {
+        busy.value = false;
+    }
 }
 
-function startEdit(index: number): void {
-    editingIndex.value = index;
-    editName.value = draftOrganizations.value[index] ?? '';
+function startEdit(org: ContactOrganizationItem): void {
+    editingId.value = org.id;
+    editName.value = org.name;
     creating.value = false;
 }
 
-function saveEdit(): void {
-    if (editingIndex.value === null) {
+async function saveEdit(): Promise<void> {
+    if (editingId.value === null || busy.value) {
         return;
     }
 
@@ -73,26 +84,39 @@ function saveEdit(): void {
         return;
     }
 
-    const duplicateIndex = draftOrganizations.value.findIndex((item, idx) => item === name && idx !== editingIndex.value);
+    busy.value = true;
 
-    if (duplicateIndex !== -1) {
+    try {
+        const payload = await http.patch<{ organization: ContactOrganizationItem }>(`/app/contacts/organizations/${editingId.value}`, { name });
+        draftOrganizations.value = draftOrganizations.value.map((item) => (item.id === payload.organization.id ? payload.organization : item));
+        emit('update:organizations', [...draftOrganizations.value]);
+        resetForm();
+    } finally {
+        busy.value = false;
+    }
+}
+
+async function remove(org: ContactOrganizationItem): Promise<void> {
+    if (busy.value) {
         return;
     }
 
-    draftOrganizations.value[editingIndex.value] = name;
-    resetForm();
-}
+    busy.value = true;
 
-function remove(index: number): void {
-    draftOrganizations.value.splice(index, 1);
+    try {
+        await http.delete(`/app/contacts/organizations/${org.id}`);
+        draftOrganizations.value = draftOrganizations.value.filter((item) => item.id !== org.id);
+        emit('update:organizations', [...draftOrganizations.value]);
 
-    if (editingIndex.value === index) {
-        resetForm();
+        if (editingId.value === org.id) {
+            resetForm();
+        }
+    } finally {
+        busy.value = false;
     }
 }
 
 function close(): void {
-    emit('update:organizations', [...draftOrganizations.value]);
     emit('update:open', false);
 }
 </script>
@@ -107,21 +131,21 @@ function close(): void {
 
             <div class="no-scrollbar max-h-80 overflow-y-auto py-1">
                 <ul v-if="draftOrganizations.length">
-                    <li v-for="(org, index) in draftOrganizations" :key="`${org}-${index}`" class="group px-3 py-2 transition-colors hover:bg-muted/60">
-                        <div v-if="editingIndex === index" class="py-1">
+                    <li v-for="org in draftOrganizations" :key="org.id" class="group px-3 py-2 transition-colors hover:bg-muted/60">
+                        <div v-if="editingId === org.id" class="py-1">
                             <div class="flex items-center gap-2">
-                                <Input v-model="editName" class="h-7 flex-1 text-sm" maxlength="80" @keydown.enter.prevent="saveEdit" @keydown.esc.prevent="resetForm" />
-                                <Button variant="ghost" size="icon-xs" type="button" aria-label="Simpan perubahan" @click="saveEdit">
+                                <Input v-model="editName" class="h-7 flex-1 text-sm" maxlength="80" :disabled="busy" @keydown.enter.prevent="saveEdit" @keydown.esc.prevent="resetForm" />
+                                <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" aria-label="Simpan perubahan" @click="saveEdit">
                                     <Check />
                                 </Button>
-                                <Button variant="ghost" size="icon-xs" type="button" aria-label="Batalkan perubahan" @click="resetForm">
+                                <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" aria-label="Batalkan perubahan" @click="resetForm">
                                     <X />
                                 </Button>
                             </div>
                         </div>
 
                         <div v-else class="flex items-center gap-2.5">
-                            <span class="min-w-0 flex-1 truncate text-sm">{{ org }}</span>
+                            <span class="min-w-0 flex-1 truncate text-sm">{{ org.name }}</span>
 
                             <DropdownMenu>
                                 <DropdownMenuTrigger as-child>
@@ -130,16 +154,16 @@ function close(): void {
                                         size="icon-xs"
                                         type="button"
                                         class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
-                                        :aria-label="`Aksi ${org}`">
+                                        :aria-label="`Aksi ${org.name}`">
                                         <MoreVertical />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" class="w-40 rounded-xl">
-                                    <DropdownMenuItem class="gap-2" @select="startEdit(index)">
+                                    <DropdownMenuItem class="gap-2" @select="startEdit(org)">
                                         <Pencil />
                                         <span>Ubah</span>
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem variant="destructive" class="gap-2" @select="remove(index)">
+                                    <DropdownMenuItem variant="destructive" class="gap-2" @select="remove(org)">
                                         <Trash2 />
                                         <span>Hapus</span>
                                     </DropdownMenuItem>
@@ -149,14 +173,12 @@ function close(): void {
                     </li>
                 </ul>
 
-                <p v-else-if="!creating" class="px-3 py-6 text-center text-xs text-muted-foreground">Belum ada organisasi.</p>
-
                 <div v-if="creating" class="flex items-center gap-2.5 px-3 py-2">
-                    <Input v-model="draftName" class="h-7 flex-1 text-sm" placeholder="Organisasi baru" maxlength="80" autofocus @keydown.enter.prevent="create" />
-                    <Button variant="ghost" size="icon-xs" type="button" :disabled="draftName.trim() === ''" aria-label="Tambah organisasi" @click="create">
+                    <Input v-model="draftName" class="h-7 flex-1 text-sm" placeholder="Organisasi baru" maxlength="80" autofocus :disabled="busy" @keydown.enter.prevent="create" />
+                    <Button variant="ghost" size="icon-xs" type="button" :disabled="busy || draftName.trim() === ''" aria-label="Tambah organisasi" @click="create">
                         <Check />
                     </Button>
-                    <Button variant="ghost" size="icon-xs" type="button" aria-label="Batalkan organisasi baru" @click="resetForm">
+                    <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" aria-label="Batalkan organisasi baru" @click="resetForm">
                         <X />
                     </Button>
                 </div>

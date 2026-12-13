@@ -2,7 +2,11 @@
 
 namespace App\Http\Resources\WhatsApp;
 
+use App\Http\Resources\Contacts\ContactStatusResource;
+use App\Models\WhatsAppChat;
 use App\Models\WhatsAppLabel;
+use App\Services\Contacts\ContactLookupService;
+use App\Support\S3Url;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -29,10 +33,16 @@ class ChatResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $contact = $this->resource instanceof WhatsAppChat
+            ? app(ContactLookupService::class)->resolveForChat($this->resource)
+            : null;
+
         return [
             'id' => $this->id,
             'jid' => $this->jid,
-            'name' => $this->name,
+            'name' => $contact?->name ?? $this->name,
+            'avatar_url' => $contact?->avatar_url !== null ? S3Url::sign($contact->avatar_url) : null,
+            'contact_status' => $contact?->status !== null ? (new ContactStatusResource($contact->status))->resolve() : null,
             'is_group' => (bool) $this->is_group,
             'unread_count' => (int) $this->unread_count,
             'last_message_preview' => $this->last_message_preview,

@@ -63,6 +63,7 @@ function phoneLabel(phone: string | null): string {
 
         <span aria-hidden="true" />
 
-        <ContactStatusBadge :status="props.contact.status" class="h-5 max-w-full shrink-0 justify-self-end truncate px-2 text-[10px]" />
+        <ContactStatusBadge v-if="props.contact.status" :status="props.contact.status" class="h-5 max-w-full shrink-0 justify-self-end truncate px-2 text-[10px]" />
+        <span v-else class="justify-self-end text-xs text-muted-foreground">—</span>
     </div>
 </template>

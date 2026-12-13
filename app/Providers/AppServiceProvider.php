@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Contacts\ContactLookupService;
 use App\Services\WhatsApp\GowaClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\DevCommands;
@@ -17,6 +18,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(ContactLookupService::class);
+
         $this->app->bind(GowaClient::class, fn (): GowaClient => new GowaClient(
             baseUrl: (string) config('whatsapp.base_url'),
             basicAuth: config('whatsapp.basic_auth'),
