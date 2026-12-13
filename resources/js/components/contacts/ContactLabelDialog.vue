@@ -9,10 +9,20 @@ import LabelColorPicker from '@/components/whatsapp/LabelColorPicker.vue';
 import { labelColors } from '@/lib/whatsapp-labels';
 import type { WhatsAppLabel, WhatsAppLabelColor } from '@/types/whatsapp';
 
-const props = defineProps<{
-    open: boolean;
-    labels: WhatsAppLabel[];
-}>();
+const props = withDefaults(
+    defineProps<{
+        open: boolean;
+        labels: WhatsAppLabel[];
+        title?: string;
+        description?: string;
+        itemLabel?: string;
+    }>(),
+    {
+        title: 'Label kontak',
+        description: 'Kelola label untuk mengelompokkan kontak.',
+        itemLabel: 'Label',
+    },
+);
 
 const emit = defineEmits<{
     (e: 'update:open', value: boolean): void;
@@ -112,8 +122,8 @@ function close(): void {
     <Dialog :open="props.open" @update:open="emit('update:open', $event)">
         <DialogContent :show-close-button="false" class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-sm">
             <DialogHeader class="border-b px-5 py-4 pr-12">
-                <DialogTitle>Label kontak</DialogTitle>
-                <DialogDescription>Kelola label untuk mengelompokkan kontak.</DialogDescription>
+                <DialogTitle>{{ props.title }}</DialogTitle>
+                <DialogDescription>{{ props.description }}</DialogDescription>
             </DialogHeader>
 
             <div class="no-scrollbar max-h-80 overflow-y-auto py-1">
@@ -162,15 +172,15 @@ function close(): void {
                     </li>
                 </ul>
 
-                <p v-else-if="!creating" class="px-3 py-6 text-center text-xs text-muted-foreground">Belum ada label.</p>
+                <p v-else-if="!creating" class="px-3 py-6 text-center text-xs text-muted-foreground">Belum ada {{ props.itemLabel.toLowerCase() }}.</p>
 
                 <div v-if="creating" class="flex items-center gap-2.5 px-3 py-2">
                     <LabelColorPicker v-model="draftColor" />
-                    <Input v-model="draftName" class="h-7 flex-1 text-sm" placeholder="Label baru" maxlength="40" autofocus @keydown.enter.prevent="create" />
-                    <Button variant="ghost" size="icon-xs" type="button" :disabled="draftName.trim() === ''" aria-label="Tambah label" @click="create">
+                    <Input v-model="draftName" class="h-7 flex-1 text-sm" :placeholder="`${props.itemLabel} baru`" maxlength="40" autofocus @keydown.enter.prevent="create" />
+                    <Button variant="ghost" size="icon-xs" type="button" :disabled="draftName.trim() === ''" :aria-label="`Tambah ${props.itemLabel.toLowerCase()}`" @click="create">
                         <Check />
                     </Button>
-                    <Button variant="ghost" size="icon-xs" type="button" aria-label="Batalkan label baru" @click="resetForm">
+                    <Button variant="ghost" size="icon-xs" type="button" :aria-label="`Batalkan ${props.itemLabel.toLowerCase()} baru`" @click="resetForm">
                         <X />
                     </Button>
                 </div>
@@ -181,7 +191,7 @@ function close(): void {
                     class="flex w-full items-center gap-1.5 px-3 py-2.5 text-left text-xs font-semibold tracking-wide text-primary uppercase hover:bg-muted/60"
                     @click="startCreate">
                     <Plus class="size-3.5" />
-                    Label baru
+                    {{ props.itemLabel }} baru
                 </button>
             </div>
 

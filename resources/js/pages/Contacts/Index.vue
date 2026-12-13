@@ -4,10 +4,10 @@ import { Head } from '@inertiajs/vue3';
 import { Check, ListFilter, RotateCcw, Settings2 } from '@lucide/vue';
 import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhTrash, PhUsersThree } from '@phosphor-icons/vue';
 import AppShell from '@/components/AppShell.vue';
-import ComingSoon from '@/components/ComingSoon.vue';
 import ContactDetail from '@/components/contacts/ContactDetail.vue';
 import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
 import ContactLabelDialog from '@/components/contacts/ContactLabelDialog.vue';
+import ContactOrganizationDialog from '@/components/contacts/ContactOrganizationDialog.vue';
 import ContactListItem from '@/components/contacts/ContactListItem.vue';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -145,6 +145,8 @@ const search = ref('');
 const activeStatus = ref<ContactStatus | 'all'>('all');
 const activeOrganization = ref<string | null>(null);
 const labelDialogOpen = ref(false);
+const organizationDialogOpen = ref(false);
+const customOrganizations = ref<string[]>([]);
 const selectedId = ref<number | null>(null);
 const selectMode = ref(false);
 const selectedIds = ref<Set<number>>(new Set());
@@ -152,6 +154,7 @@ const editOpen = ref(false);
 const editTarget = ref<WhatsAppContact | null>(null);
 const deleteOpen = ref(false);
 const deleteTarget = ref<WhatsAppContact | null>(null);
+const bulkDelete = ref(false);
 
 onMounted(() => {
     if (window.matchMedia('(min-width: 1024px)').matches) {
@@ -173,10 +176,27 @@ const filteredContacts = computed(() => {
 });
 
 const organizations = computed(() => {
-    const names = contacts.value.map((contact) => contact.company).filter((company): company is string => company !== null && company.trim() !== '');
+    const names = [
+        ...customOrganizations.value,
+        ...contacts.value.map((contact) => contact.company).filter((company): company is string => company !== null && company.trim() !== ''),
+    ];
 
     return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 });
+
+function applyOrganizations(next: string[]): void {
+    customOrganizations.value = next;
+    const allowed = new Set(next);
+
+    contacts.value = contacts.value.map((contact) => ({
+        ...contact,
+        company: contact.company !== null && allowed.has(contact.company) ? contact.company : null,
+    }));
+
+    if (activeOrganization.value !== null && !allowed.has(activeOrganization.value)) {
+        activeOrganization.value = null;
+    }
+}
 
 const selectedContact = computed(() => contacts.value.find((contact) => contact.id === selectedId.value) ?? null);
 
@@ -255,7 +275,31 @@ function openDelete(contact: WhatsAppContact): void {
     deleteOpen.value = true;
 }
 
+function requestBulkDelete(): void {
+    if (selectedIds.value.size === 0) {
+        return;
+    }
+
+    bulkDelete.value = true;
+    deleteTarget.value = null;
+    deleteOpen.value = true;
+}
+
 function confirmDelete(): void {
+    if (bulkDelete.value) {
+        const ids = selectedIds.value;
+        contacts.value = contacts.value.filter((contact) => !ids.has(contact.id));
+
+        if (selectedId.value !== null && ids.has(selectedId.value)) {
+            selectedId.value = null;
+        }
+
+        cancelSelection();
+        deleteOpen.value = false;
+        bulkDelete.value = false;
+        return;
+    }
+
     if (deleteTarget.value === null) {
         return;
     }
@@ -344,7 +388,7 @@ function lastContact(value: string | null): string {
 
                                         <DropdownMenuItem class="gap-2" @select="labelDialogOpen = true">
                                             <Settings2 class="size-3.5" />
-                                            <span class="flex-1">Kelola label</span>
+                                            <span class="flex-1">Kelola status</span>
                                         </DropdownMenuItem>
                                     </DropdownMenuSubContent>
                                 </DropdownMenuSub>
@@ -371,9 +415,9 @@ function lastContact(value: string | null): string {
 
                                         <DropdownMenuSeparator />
 
-                                        <DropdownMenuItem class="gap-2" @select="labelDialogOpen = true">
+                                        <DropdownMenuItem class="gap-2" @select="organizationDialogOpen = true">
                                             <Settings2 class="size-3.5" />
-                                            <span class="flex-1">Kelola label</span>
+                                            <span class="flex-1">Kelola organisasi</span>
                                         </DropdownMenuItem>
                                     </DropdownMenuSubContent>
                                 </DropdownMenuSub>
@@ -389,15 +433,18 @@ function lastContact(value: string | null): string {
                     </div>
                 </div>
 
-                <div v-if="selectMode" class="flex items-center justify-between gap-2 px-3 py-2">
+                <div v-if="selectMode" class="mx-2 mt-2 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-2.5 py-1.5">
                     <div class="flex items-center gap-2">
                         <Checkbox :model-value="allSelected" aria-label="Pilih semua kontak" @update:model-value="toggleAll" />
-                        <button type="button" class="text-xs text-muted-foreground" @click="toggleAll">Pilih semua</button>
+                        <button type="button" class="text-xs font-medium text-foreground/80 hover:text-foreground" @click="toggleAll">Pilih semua</button>
+                        <span class="rounded-full bg-background px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground shadow-2xs">{{ selectedIds.size }}</span>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs text-muted-foreground">{{ selectedIds.size }} dipilih</span>
-                        <Button variant="ghost" size="sm" type="button" class="h-7 px-2 text-xs" @click="cancelSelection">Batal</Button>
+                    <div class="flex items-center gap-1.5">
+                        <Button variant="destructive" size="sm" type="button" class="h-7 gap-1 px-2.5 text-xs" :disabled="selectedIds.size === 0" @click="requestBulkDelete">
+                            <PhTrash weight="duotone" class="size-3.5" />
+                            Hapus
+                        </Button>
                     </div>
                 </div>
 
@@ -464,19 +511,28 @@ function lastContact(value: string | null): string {
                 </div>
             </section>
 
-            <ComingSoon title="Kontak segera hadir" description="Kelola kontak, label, dan catatan langsung dari sini. Fitur ini sedang disiapkan." />
         </div>
 
-        <ContactLabelDialog v-model:open="labelDialogOpen" :labels="labels" @update:labels="applyLabels" />
+        <ContactLabelDialog
+            v-model:open="labelDialogOpen"
+            :labels="labels"
+            title="Status kontak"
+            description="Kelola status untuk mengelompokkan kontak."
+            item-label="Status"
+            @update:labels="applyLabels"
+        />
+
+        <ContactOrganizationDialog v-model:open="organizationDialogOpen" :organizations="organizations" @update:organizations="applyOrganizations" />
 
         <ContactEditDialog v-model:open="editOpen" :contact="editTarget" @save="saveContact" />
 
         <AlertDialog v-model:open="deleteOpen">
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Hapus kontak?</AlertDialogTitle>
+                    <AlertDialogTitle>{{ bulkDelete ? `Hapus ${selectedIds.size} kontak?` : 'Hapus kontak?' }}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Kontak <span class="font-medium text-foreground">{{ deleteTarget?.name }}</span> akan dihapus dari daftar. Tindakan ini tidak bisa dibatalkan.
+                        <template v-if="bulkDelete">{{ selectedIds.size }} kontak yang dipilih akan dihapus dari daftar. Tindakan ini tidak bisa dibatalkan.</template>
+                        <template v-else>Kontak <span class="font-medium text-foreground">{{ deleteTarget?.name }}</span> akan dihapus dari daftar. Tindakan ini tidak bisa dibatalkan.</template>
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
