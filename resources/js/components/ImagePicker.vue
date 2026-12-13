@@ -286,7 +286,6 @@ function removeImage(): void {
                 </Button>
             </div>
             <p v-if="localError" class="mt-1.5 text-xs text-destructive">{{ localError }}</p>
-            <p v-else class="mt-1.5 text-[11px] text-muted-foreground">Format gambar, maksimal 5 MB.</p>
         </div>
 
         <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChange" />

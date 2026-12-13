@@ -43,7 +43,12 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'registrationEnabled' => (bool) config('app.registration_enabled'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => fn () => $request->user() === null
+                    ? null
+                    : [
+                        ...$request->user()->toArray(),
+                        'avatar_url' => S3Url::sign($request->user()->avatar_url),
+                    ],
             ],
             'sidebarDevices' => fn (): array => $request->user() === null
                 ? []

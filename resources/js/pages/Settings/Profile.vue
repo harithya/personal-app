@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
+import ImagePicker from '@/components/ImagePicker.vue';
 import SettingsLayout from '@/components/settings/SettingsLayout.vue';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -15,7 +16,17 @@ const status = computed(() => page.props.flash?.status ?? null);
 const profileForm = useForm({
     name: user.value.name,
     email: user.value.email,
+    avatar_url: (user.value as { avatar_url?: string | null }).avatar_url ?? null,
 });
+
+const initials = computed(() =>
+    user.value.name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join('') || '?',
+);
 
 function submitProfile(): void {
     profileForm.patch(update.url(), {
@@ -37,6 +48,8 @@ useEscapeNavigation('/app/settings');
             </header>
 
             <form class="max-w-xl space-y-4" @submit.prevent="submitProfile">
+                <ImagePicker v-model="profileForm.avatar_url" :aspect-ratio="1" folder="avatars" :fallback-text="initials" :disabled="profileForm.processing" />
+
                 <FieldGroup class="gap-2">
                     <Field>
                         <FieldLabel for="name">Nama</FieldLabel>

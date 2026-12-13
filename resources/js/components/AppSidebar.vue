@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhBell, PhCaretUpDown, PhChatCircleDots, PhGear, PhHouseLine, PhLightning, PhLockKey, PhMagnifyingGlass, PhPaintBrush, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSidebarVariant } from '@/composables/useSidebarVariant';
@@ -212,6 +212,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                         <DropdownMenuTrigger as-child>
                             <SidebarMenuButton size="lg" tooltip="Akun" class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
                                 <Avatar class="size-8 rounded-lg">
+                                    <AvatarImage v-if="user.avatar_url" :src="user.avatar_url" :alt="user.name" class="object-cover" />
                                     <AvatarFallback class="rounded-lg">{{ initials }}</AvatarFallback>
                                 </Avatar>
                                 <div class="grid flex-1 text-left text-sm leading-tight">

@@ -26,6 +26,7 @@ class UpdateProfileRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'avatar_url' => ['nullable', 'string', 'max:2048'],
             'email' => [
                 'required',
                 'string',
