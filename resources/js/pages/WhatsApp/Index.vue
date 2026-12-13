@@ -84,6 +84,7 @@ const props = defineProps<{
     unreadTotal: number;
     labels: WhatsAppLabel[];
     templates: WhatsAppMessageTemplate[];
+    savedContacts?: { id: number; name: string; phone: string | null; avatar_url: string | null }[];
 }>();
 
 const page = usePage();
@@ -173,6 +174,7 @@ watch([() => props.activeChat?.id, () => props.messages], ([chatId, value]) => {
 });
 
 const { filter: chatFilter, search: chatSearch, label: chatLabel, archived: chatArchived, filtered: filteredChats, setFilter: setChatFilter, setArchived: setChatArchived } = useChatFilter(chatList);
+const visibleChats = computed(() => filteredChats.value.filter((item) => item.last_message_preview !== null || item.last_message_at !== null));
 
 const labelDialogOpen = ref(false);
 const labelDialogChat = ref<WhatsAppChat | null>(null);
@@ -430,6 +432,34 @@ function moveTemplateSelection(delta: number): void {
 }
 
 function onComposerKeydown(event: KeyboardEvent): void {
+    if (mentionMenuOpen.value) {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            moveMentionSelection(1);
+
+            return;
+        }
+
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            moveMentionSelection(-1);
+
+            return;
+        }
+
+        if (event.key === 'Enter' || event.key === 'Tab') {
+            event.preventDefault();
+
+            const member = mentionResults.value[mentionIndex.value];
+
+            if (member !== undefined) {
+                insertMention(member);
+            }
+
+            return;
+        }
+    }
+
     if (templateMenuOpen.value) {
         if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -533,6 +563,141 @@ watch(
         }
     },
 );
+
+const mentionedJids = ref<string[]>([]);
+
+watch(
+    () => [selectedAccount.value?.gowa_device_id, selectedChat.value?.jid, selectedChat.value?.is_group] as const,
+    ([deviceId, chatJid, isGroup]) => {
+        mentionedJids.value = [];
+
+        if (deviceId && chatJid && isGroup && chatInfo.value?.contact.jid !== chatJid) {
+            void loadChatInfo(deviceId, chatJid);
+        }
+    },
+    { immediate: true },
+);
+
+const mentionDismissed = ref(false);
+const mentionIndex = ref(0);
+
+watch(draft, () => {
+    mentionDismissed.value = false;
+});
+
+const mentionToken = computed<{ start: number; query: string } | null>(() => {
+    if (!selectedChat.value?.is_group) {
+        return null;
+    }
+
+    const match = /(?:^|\s)@([^\s@]*)$/.exec(draft.value);
+
+    if (match === null) {
+        return null;
+    }
+
+    const atIndex = draft.value.lastIndexOf('@');
+
+    return atIndex === -1 ? null : { start: atIndex, query: match[1] };
+});
+
+const mentionResults = computed(() => {
+    const token = mentionToken.value;
+    const participants = chatInfo.value?.participants ?? [];
+
+    if (token === null || participants.length === 0) {
+        return [];
+    }
+
+    const term = token.query.toLowerCase();
+    const ownDigits = selectedAccount.value?.phone_number?.replace(/\D+/g, '') ?? '';
+
+    return participants
+        .filter((member) => {
+            if (ownDigits !== '') {
+                const memberDigits = (member.phone ?? member.jid.split('@')[0]).replace(/\D+/g, '');
+                if (memberDigits === ownDigits) {
+                    return false;
+                }
+            }
+
+            if (term === '') {
+                return true;
+            }
+
+            return (
+                (member.name?.toLowerCase().includes(term) ?? false) ||
+                (member.phone?.toLowerCase().includes(term) ?? false) ||
+                member.jid.toLowerCase().includes(term)
+            );
+        })
+        .slice(0, 12);
+});
+
+const mentionMenuOpen = computed(() => mentionToken.value !== null && !mentionDismissed.value);
+
+watch(mentionResults, () => {
+    mentionIndex.value = 0;
+});
+
+function insertMention(member: { jid: string; phone: string | null; name: string | null }): void {
+    const token = mentionToken.value;
+
+    if (token === null) {
+        return;
+    }
+
+    const handle = member.phone?.replace(/\D+/g, '') || member.jid.split('@')[0];
+    draft.value = `${draft.value.slice(0, token.start)}@${handle} `;
+    if (!mentionedJids.value.includes(member.jid)) {
+        mentionedJids.value.push(member.jid);
+    }
+    mentionDismissed.value = true;
+    focusComposer();
+}
+
+function moveMentionSelection(delta: number): void {
+    const count = mentionResults.value.length;
+
+    if (count === 0) {
+        return;
+    }
+
+    mentionIndex.value = (mentionIndex.value + delta + count) % count;
+}
+
+const newChatOpen = ref(false);
+const newChatSearch = ref('');
+const startingChat = ref(false);
+
+const filteredSavedContacts = computed(() => {
+    const list = props.savedContacts ?? [];
+    const term = newChatSearch.value.trim().toLowerCase();
+
+    if (term === '') {
+        return list;
+    }
+
+    return list.filter((item) => item.name.toLowerCase().includes(term) || (item.phone?.toLowerCase().includes(term) ?? false));
+});
+
+async function startChatWithContact(contactId: number): Promise<void> {
+    if (selectedAccount.value === null || startingChat.value) {
+        return;
+    }
+
+    startingChat.value = true;
+
+    try {
+        const payload = await http.post<{ href: string }>(`/app/whatsapp/${selectedAccount.value.gowa_device_id}/chats`, {
+            contact_id: contactId,
+        });
+        newChatOpen.value = false;
+        router.visit(payload.href, { preserveState: true, preserveScroll: true });
+    } finally {
+        startingChat.value = false;
+    }
+}
 
 const isConnected = computed(() => activeDeviceStatus.value === 'connected');
 const canSend = computed(() => isConnected.value && draft.value.trim() !== '');
@@ -1121,10 +1286,12 @@ async function sendMessage(): Promise<void> {
     }
 
     const replyTo = replyingTo.value === null ? null : replyTarget(replyingTo.value);
+    const mentions = [...mentionedJids.value];
 
     draft.value = '';
     replyingTo.value = null;
-    await send(account.gowa_device_id, chat.jid, body, undefined, replyTo);
+    mentionedJids.value = [];
+    await send(account.gowa_device_id, chat.jid, body, undefined, replyTo, mentions);
 }
 
 type ChatSyncPayload = {
@@ -1649,8 +1816,8 @@ function onPaste(event: ClipboardEvent): void {
                 </Tabs>
 
                 <ScrollArea class="min-h-0 flex-1">
-                    <div v-if="filteredChats.length" class="flex flex-col gap-0.5 p-2">
-                        <template v-for="item in filteredChats" :key="item.id">
+                    <div v-if="visibleChats.length" class="flex flex-col gap-0.5 p-2">
+                        <template v-for="item in visibleChats" :key="item.id">
                             <ChatListItem
                                 v-if="selectingChats"
                                 :name="item.name"
@@ -1940,7 +2107,7 @@ function onPaste(event: ClipboardEvent): void {
                     <p v-if="sendError" class="px-3 pt-2 text-[11px] text-destructive">
                         {{ sendError }}
                     </p>
-                    <Popover :open="templateMenuOpen">
+                    <Popover :open="templateMenuOpen || mentionMenuOpen">
                         <PopoverTrigger as-child>
                             <form ref="composerForm" class="flex items-end gap-2 px-3 py-2" @submit.prevent="sendMessage" @paste="onPaste">
                                 <input ref="fileInput" type="file" multiple class="hidden" @change="onFileSelected" />
@@ -1969,7 +2136,26 @@ function onPaste(event: ClipboardEvent): void {
                             class="w-[var(--reka-popover-trigger-width)] rounded-lg border bg-popover p-0 shadow-md ring-0"
                             @open-auto-focus.prevent
                             @close-auto-focus.prevent>
-                            <ul class="max-h-60 overflow-y-auto py-1">
+                            <ul v-if="mentionMenuOpen" class="max-h-60 overflow-y-auto py-1">
+                                <li v-if="chatInfoLoading" class="px-3 py-2 text-xs text-muted-foreground">Memuat anggota grup…</li>
+                                <li v-else-if="mentionResults.length === 0" class="px-3 py-2 text-xs text-muted-foreground">Tidak ada anggota ditemukan.</li>
+                                <li v-for="(member, index) in mentionResults" v-else :key="member.jid">
+                                    <button
+                                        type="button"
+                                        class="flex w-full items-center gap-2 px-3 py-1.5 text-left"
+                                        :class="index === mentionIndex ? 'bg-muted' : ''"
+                                        @mousedown.prevent
+                                        @mouseenter="mentionIndex = index"
+                                        @click="insertMention(member)">
+                                        <Avatar class="size-6 shrink-0">
+                                            <AvatarImage v-if="member.avatar_url" :src="member.avatar_url" alt="" class="object-cover" />
+                                            <AvatarFallback class="text-[10px]">{{ formatter.initials(member.name ?? member.phone ?? member.jid) }}</AvatarFallback>
+                                        </Avatar>
+                                        <span class="truncate text-xs font-medium">{{ member.name ?? member.phone ?? member.jid }}</span>
+                                    </button>
+                                </li>
+                            </ul>
+                            <ul v-else class="max-h-60 overflow-y-auto py-1">
                                 <li v-for="(template, index) in templateResults" :key="template.id">
                                     <button
                                         type="button"
@@ -1997,6 +2183,49 @@ function onPaste(event: ClipboardEvent): void {
                     <EmptyDescription>Pilih chat di sidebar untuk mulai membaca pesan.</EmptyDescription>
                 </EmptyHeader>
             </Empty>
+
+            <Button
+                v-if="!selectedChat"
+                size="icon-lg"
+                type="button"
+                class="fixed right-6 bottom-6 z-20 size-12 rounded-full shadow-lg"
+                aria-label="Mulai percakapan baru"
+                @click="newChatOpen = true">
+                <MessageSquarePlus class="size-5" />
+            </Button>
+
+            <Dialog v-model:open="newChatOpen">
+                <DialogContent class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-sm">
+                    <DialogHeader class="border-b px-5 py-4">
+                        <DialogTitle>Mulai percakapan baru</DialogTitle>
+                        <DialogDescription>Pilih kontak tersimpan untuk memulai chat.</DialogDescription>
+                    </DialogHeader>
+                    <div class="px-3 pt-3 pb-1">
+                        <Input v-model="newChatSearch" placeholder="Cari nama atau nomor…" class="h-9 text-sm" />
+                    </div>
+                    <div class="no-scrollbar max-h-80 overflow-y-auto py-1">
+                        <ul v-if="filteredSavedContacts.length > 0">
+                            <li v-for="contact in filteredSavedContacts" :key="contact.id">
+                                <button
+                                    type="button"
+                                    class="flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted/60"
+                                    :disabled="startingChat"
+                                    @click="startChatWithContact(contact.id)">
+                                    <Avatar class="size-9 shrink-0">
+                                        <AvatarImage v-if="contact.avatar_url" :src="contact.avatar_url" alt="" class="object-cover" />
+                                        <AvatarFallback :class="cn('text-xs font-semibold text-white', avatarColor(String(contact.id)))">{{ formatter.initials(contact.name) }}</AvatarFallback>
+                                    </Avatar>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-sm font-medium">{{ contact.name }}</p>
+                                        <p class="truncate text-xs text-muted-foreground tabular-nums">{{ contact.phone }}</p>
+                                    </div>
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-else class="px-4 py-8 text-center text-xs text-muted-foreground">Tidak ada kontak tersimpan dengan nomor WhatsApp.</p>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
 
         <Dialog :open="attachmentOpen" @update:open="closeAttachmentDialog">

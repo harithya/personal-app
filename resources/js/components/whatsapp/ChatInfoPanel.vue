@@ -182,6 +182,7 @@ watch(
                             <ul class="flex flex-col gap-0.5">
                                 <li v-for="member in participants" :key="member.jid" class="flex items-center gap-2 rounded-md px-1 py-1.5">
                                     <Avatar class="size-8 shrink-0">
+                                        <AvatarImage v-if="member.avatar_url" :src="member.avatar_url" alt="" class="object-cover" />
                                         <AvatarFallback class="text-[10px]">{{ formatter.initials(memberLabel(member)) }}</AvatarFallback>
                                     </Avatar>
                                     <div class="min-w-0 flex-1">

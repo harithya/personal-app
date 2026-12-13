@@ -3,6 +3,7 @@
 namespace App\Http\Resources\WhatsApp;
 
 use App\Services\Contacts\ContactLookupService;
+use App\Support\S3Url;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,7 @@ class GroupParticipantResource extends JsonResource
             'jid' => $this->resource['jid'],
             'phone' => $this->resource['phone'],
             'name' => $contact?->name ?? $this->resource['name'],
+            'avatar_url' => $contact?->avatar_url !== null ? S3Url::sign($contact->avatar_url) : null,
             'is_admin' => $this->resource['is_admin'],
         ];
     }

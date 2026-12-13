@@ -62,6 +62,7 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
         body: string,
         file?: File,
         replyTo?: ReplyTarget | null,
+        mentions?: string[],
     ): Promise<boolean> {
         const trimmed = body.trim();
 
@@ -107,6 +108,9 @@ export function useChatMessages(options: ChatMessageOptions = {}) {
                           body: trimmed,
                           ...(replyTo !== undefined && replyTo !== null
                               ? { reply_to_message_id: replyTo.id }
+                              : {}),
+                          ...(mentions !== undefined && mentions.length > 0
+                              ? { mentions }
                               : {}),
                       })
                     : await http.post<SendResponse>(

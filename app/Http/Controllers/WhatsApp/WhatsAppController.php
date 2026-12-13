@@ -9,6 +9,8 @@ use App\Http\Resources\WhatsApp\LabelResource;
 use App\Http\Resources\WhatsApp\MessageResource;
 use App\Http\Resources\WhatsApp\MessageTemplateResource;
 use App\Models\WhatsAppDevice;
+use App\Models\Contact;
+use App\Support\S3Url;
 use App\Services\WhatsApp\ChatService;
 use App\Services\WhatsApp\DeviceService;
 use App\Services\WhatsApp\Exceptions\GowaException;
@@ -185,6 +187,18 @@ class WhatsAppController extends Controller
             'unreadTotal' => $this->devices->totalUnread($request->user()),
             'labels' => LabelResource::collection($this->labels->all($request->user()))->resolve(),
             'templates' => MessageTemplateResource::collection($this->templates->all($request->user()))->resolve(),
+            'savedContacts' => Contact::query()
+                ->where('user_id', $request->user()->id)
+                ->whereNotNull('phone_normalized')
+                ->orderBy('name')
+                ->get(['id', 'name', 'phone', 'avatar_url'])
+                ->map(fn (Contact $item): array => [
+                    'id' => $item->id,
+                    'name' => $item->name,
+                    'phone' => $item->phone,
+                    'avatar_url' => S3Url::sign($item->avatar_url),
+                ])
+                ->all(),
         ]);
     }
 }

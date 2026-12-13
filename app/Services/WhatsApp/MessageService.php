@@ -122,7 +122,10 @@ class MessageService
         }
     }
 
-    public function send(WhatsAppChat $chat, ?string $body = null, ?UploadedFile $file = null, ?WhatsAppMessage $replyTo = null): WhatsAppMessage
+    /**
+     * @param  array<int, string>  $mentions
+     */
+    public function send(WhatsAppChat $chat, ?string $body = null, ?UploadedFile $file = null, ?WhatsAppMessage $replyTo = null, array $mentions = []): WhatsAppMessage
     {
         $device = $chat->device;
         $body = trim((string) $body);
@@ -152,7 +155,7 @@ class MessageService
 
         try {
             $result = $file === null
-                ? $this->client->sendMessage($device->gowa_device_id, $chat->jid, (string) $body, $replyMessageId)
+                ? $this->client->sendMessage($device->gowa_device_id, $chat->jid, (string) $body, $replyMessageId, $mentions)
                 : $this->sendAttachment($device->gowa_device_id, $chat, $type, $body, $file, $replyMessageId);
 
             $message = $this->messages->update($message, [

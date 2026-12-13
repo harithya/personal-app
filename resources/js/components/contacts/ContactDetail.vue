@@ -49,13 +49,12 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                         </div>
                     </div>
 
-                    <Button v-if="props.contact.chat_url" variant="secondary" as-child class="shrink-0">
-                        <Link :href="props.contact.chat_url">
+                    <Button variant="secondary" as-child class="shrink-0">
+                        <Link :href="props.contact.chat_url ?? '/app/whatsapp'">
                             <PhChatCircleDots weight="duotone" />
                             Buka chat
                         </Link>
                     </Button>
-                    <Button v-else variant="outline" class="shrink-0" disabled>Belum ada chat</Button>
                 </div>
 
                 <div class="rounded-xl border bg-card">

@@ -19,6 +19,7 @@ use App\Http\Controllers\WhatsApp\ChatInfoController;
 use App\Http\Controllers\WhatsApp\ChatLabelController;
 use App\Http\Controllers\WhatsApp\ChatPinController;
 use App\Http\Controllers\WhatsApp\ChatReadAllController;
+use App\Http\Controllers\WhatsApp\ChatStartController;
 use App\Http\Controllers\WhatsApp\ChatUnreadController;
 use App\Http\Controllers\WhatsApp\DeviceController;
 use App\Http\Controllers\WhatsApp\LabelController;
@@ -124,6 +125,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/app/whatsapp/{device}/read-all', ChatReadAllController::class)->name('app.whatsapp.device.read-all');
 
     Route::post('/app/whatsapp/{device}/chats/bulk', ChatBulkController::class)->name('app.whatsapp.chats.bulk');
+    Route::post('/app/whatsapp/{device}/chats', ChatStartController::class)->name('app.whatsapp.chats.start');
 
     Route::put('/app/whatsapp/{device}/{chat}/labels', [ChatLabelController::class, 'update'])->name('app.whatsapp.chat.labels');
 

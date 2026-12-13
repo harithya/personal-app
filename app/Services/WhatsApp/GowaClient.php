@@ -163,14 +163,16 @@ class GowaClient
     }
 
     /**
+     * @param  array<int, string>  $mentions
      * @return array<string, mixed>
      */
-    public function sendMessage(string $deviceId, string $chatJid, string $message, ?string $replyMessageId = null): array
+    public function sendMessage(string $deviceId, string $chatJid, string $message, ?string $replyMessageId = null, array $mentions = []): array
     {
         return $this->send(fn (): Response => $this->request($deviceId)->post('/send/message', array_filter([
             'phone' => $chatJid,
             'message' => $message,
             'reply_message_id' => $replyMessageId,
+            'mentions' => $mentions !== [] ? array_values($mentions) : null,
         ], fn (mixed $value): bool => $value !== null && $value !== '')));
     }
 

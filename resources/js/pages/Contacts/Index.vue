@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { Check, ListFilter, RotateCcw, Settings2 } from '@lucide/vue';
 import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhPlus, PhTrash, PhUsersThree } from '@phosphor-icons/vue';
@@ -61,10 +61,30 @@ const deleteTarget = ref<WhatsAppContact | null>(null);
 const bulkDelete = ref(false);
 const deleting = ref(false);
 
+function onWindowKeydown(event: KeyboardEvent): void {
+    if (
+        event.key === 'Escape' &&
+        selectMode.value &&
+        !editOpen.value &&
+        !deleteOpen.value &&
+        !labelDialogOpen.value &&
+        !organizationDialogOpen.value &&
+        !importDialogOpen.value &&
+        !importResultOpen.value
+    ) {
+        cancelSelection();
+    }
+}
+
 onMounted(() => {
+    window.addEventListener('keydown', onWindowKeydown);
     if (window.matchMedia('(min-width: 1024px)').matches) {
         selectedId.value = contacts.value[0]?.id ?? null;
     }
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onWindowKeydown);
 });
 
 const filteredContacts = computed(() => {
@@ -289,7 +309,7 @@ function lastContact(value: string | null): string {
 
         <div class="relative flex min-h-0 flex-1">
             <aside :class="cn('flex min-h-0 w-full flex-col', detailOpen ? 'hidden border-r lg:flex lg:w-[45rem]' : 'flex-1')">
-                <div class="border-b px-3 py-3">
+                <div class="px-3 pt-3 pb-1">
                     <div class="flex items-center gap-1.5">
                         <div class="relative min-w-0 flex-1">
                             <PhMagnifyingGlass class="pointer-events-none absolute top-1/2 left-2.5 z-10 -translate-y-1/2 text-muted-foreground" weight="duotone" :size="16" />

@@ -37,11 +37,17 @@ class MessageController extends Controller
         try {
             $file = $request->file('file');
 
+            $mentions = array_values(array_filter(
+                (array) $request->input('mentions', []),
+                fn (mixed $item): bool => is_string($item) && trim($item) !== '',
+            ));
+
             $message = $this->messages->send(
                 $chatModel,
                 $request->input('body'),
                 $file instanceof UploadedFile ? $file : null,
                 $replyTo,
+                $mentions,
             );
         } catch (GowaException $exception) {
             return $this->gowaError($exception);
