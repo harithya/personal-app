@@ -15,9 +15,11 @@
     "dependencies": {
         "@inertiajs/vite": "^3.0.0",
         "@inertiajs/vue3": "^3.0.0",
-        "@lucide/vue": "^1.84.0",
+        "@lucide/vue": "^1.91.0",
         "@phosphor-icons/vue": "^2.2.1",
         "@tailwindcss/vite": "^4.1.11",
+        "@unovis/ts": "^1.8.1",
+        "@unovis/vue": "^1.8.1",
         "@vitejs/plugin-vue": "^6.0.0",
         "@vueuse/core": "^15.1.0",
         "class-variance-authority": "^0.7.1",
