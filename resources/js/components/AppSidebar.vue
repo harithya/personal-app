@@ -106,7 +106,7 @@ const groups: NavGroup[] = [
 ];
 
 const activeItemClass = 'data-active:bg-foreground/[0.07]! data-active:shadow-xs data-active:[&>svg]:text-foreground';
-const navItemClass = 'h-auto py-2.5 [&_svg]:size-5!';
+const navItemClass = 'h-auto py-2.5 [&_svg]:size-5! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:[&>span:last-child]:hidden';
 
 interface CommandEntry {
     title: string;
