@@ -11,6 +11,7 @@ use App\Http\Resources\WhatsApp\DeviceResource;
 use App\Models\WhatsAppDevice;
 use App\Services\WhatsApp\DeviceService;
 use App\Services\WhatsApp\Exceptions\GowaException;
+use App\Support\S3Url;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -42,7 +43,15 @@ class DeviceController extends Controller
 
     public function update(UpdateDeviceRequest $request, WhatsAppDevice $device): JsonResponse
     {
-        $device = $this->service->rename($device, $request->string('name')->toString());
+        $attributes = [
+            'name' => $request->string('name')->toString(),
+        ];
+
+        if ($request->exists('avatar_url')) {
+            $attributes['avatar_url'] = S3Url::strip($request->input('avatar_url'));
+        }
+
+        $device = $this->service->updateProfile($device, $attributes);
 
         return response()->json([
             'device' => new DeviceResource($device),

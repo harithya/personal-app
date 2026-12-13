@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Contacts\ContactController;
 use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\ImageUploadController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SettingsController;
@@ -64,6 +65,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::put('/app/settings/password', [PasswordController::class, 'update'])->name('app.settings.password.update');
 
+    Route::post('/app/uploads/image', [ImageUploadController::class, 'store'])->name('app.uploads.image');
     Route::get('/app/whatsapp/devices', [DeviceController::class, 'index'])->name('app.whatsapp.devices.index');
 
     Route::post('/app/whatsapp/devices', [DeviceController::class, 'store'])->name('app.whatsapp.devices.store');

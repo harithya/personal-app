@@ -1503,6 +1503,7 @@ function onPaste(event: ClipboardEvent): void {
                         :name="item.name"
                         :phone="formatter.phone(item.phone_number)"
                         :initials="formatter.initials(item.name)"
+                        :avatar="item.avatar_url"
                         :seed="item.gowa_device_id"
                         :status="item.status"
                         :chats="item.chats_count"

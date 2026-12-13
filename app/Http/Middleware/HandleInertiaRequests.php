@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\WhatsAppDevice;
 use App\Services\WhatsApp\DeviceService;
+use App\Support\S3Url;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -48,10 +49,11 @@ class HandleInertiaRequests extends Middleware
                 ? []
                 : $request->user()->whatsappDevices()
                     ->orderBy('name')
-                    ->get(['gowa_device_id', 'name', 'status'])
+                    ->get(['gowa_device_id', 'name', 'avatar_url', 'status'])
                     ->map(fn (WhatsAppDevice $device): array => [
                         'gowa_device_id' => $device->gowa_device_id,
                         'name' => $device->name,
+                        'avatar_url' => S3Url::sign($device->avatar_url),
                         'is_connected' => $device->isConnected(),
                     ])
                     ->all(),

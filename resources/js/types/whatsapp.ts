@@ -4,6 +4,7 @@ export type WhatsAppDevice = {
     id: number;
     gowa_device_id: string;
     name: string;
+    avatar_url: string | null;
     phone_number: string | null;
     status: WhatsAppDeviceStatus;
     status_label: string;

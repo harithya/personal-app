@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { PhCamera } from '@phosphor-icons/vue';
 import { computed, ref, watch } from 'vue';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import ImagePicker from '@/components/ImagePicker.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -35,6 +34,7 @@ const isOpen = computed({
 });
 
 const name = ref('');
+const avatarUrl = ref<string | null>(null);
 const error = ref<string | null>(null);
 const saving = ref(false);
 
@@ -45,6 +45,7 @@ watch(
     (open) => {
         if (open) {
             name.value = props.device?.name ?? '';
+            avatarUrl.value = props.device?.avatar_url ?? null;
             error.value = null;
             saving.value = false;
         }
@@ -68,6 +69,7 @@ async function save(): Promise<void> {
     try {
         const payload = await http.patch<WhatsAppDevicePayload>(update(device.gowa_device_id).url, {
             name: name.value.trim(),
+            avatar_url: avatarUrl.value,
         });
 
         emit('saved', payload.device);
@@ -89,18 +91,7 @@ async function save(): Promise<void> {
             </DialogHeader>
 
             <form class="grid gap-4" @submit.prevent="save">
-                <div class="flex items-center gap-3">
-                    <Avatar class="size-14">
-                        <AvatarFallback class="text-base font-medium">{{ initials }}</AvatarFallback>
-                    </Avatar>
-                    <div class="min-w-0">
-                        <Button type="button" variant="outline" size="sm" class="gap-1.5" disabled>
-                            <PhCamera weight="duotone" class="size-3.5" />
-                            Ganti foto
-                        </Button>
-                        <p class="mt-1.5 text-[11px] text-muted-foreground">Segera hadir.</p>
-                    </div>
-                </div>
+                <ImagePicker v-model="avatarUrl" :aspect-ratio="1" folder="whatsapp-devices" :fallback-text="initials" :disabled="saving" />
 
                 <div class="grid gap-1.5">
                     <Label for="device-name">Label perangkat</Label>

@@ -81,6 +81,7 @@ const { sidebarVariant } = useSidebarVariant();
 type SidebarDevice = {
     gowa_device_id: string;
     name: string;
+    avatar_url: string | null;
     is_connected: boolean;
 };
 
@@ -189,7 +190,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                         <SidebarMenuItem v-for="device in devices" :key="device.gowa_device_id">
                             <SidebarMenuButton :is-active="isActive(deviceUrl(device))" :tooltip="device.name" :class="cn(navItemClass, isActive(deviceUrl(device)) && activeItemClass)" as-child>
                                 <Link :href="deviceUrl(device)">
-                                    <span :class="['flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white', avatarColor(device.gowa_device_id)]">
+                                    <img v-if="device.avatar_url" :src="device.avatar_url" :alt="device.name" class="size-6 shrink-0 rounded-full object-cover" />
+                                    <span v-else :class="['flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white', avatarColor(device.gowa_device_id)]">
                                         {{ deviceInitial(device) }}
                                     </span>
                                     <span class="truncate">{{ device.name }}</span>

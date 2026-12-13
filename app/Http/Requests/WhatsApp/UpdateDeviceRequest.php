@@ -24,6 +24,7 @@ class UpdateDeviceRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:50'],
+            'avatar_url' => ['nullable', 'string', 'max:2048'],
         ];
     }
 }

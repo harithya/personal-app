@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['user_id', 'gowa_device_id', 'name', 'phone_number', 'status', 'last_connected_at'])]
+#[Fillable(['user_id', 'gowa_device_id', 'name', 'avatar_url', 'phone_number', 'status', 'last_connected_at'])]
 class WhatsAppDevice extends Model
 {
     /** @use HasFactory<WhatsAppDeviceFactory> */

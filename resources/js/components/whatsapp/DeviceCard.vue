@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { PhChat, PhChats } from '@phosphor-icons/vue';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { avatarColor } from '@/lib/avatar-color';
 import { cn } from 'cn';
@@ -13,6 +13,7 @@ const props = withDefaults(
         name: string;
         phone: string;
         initials: string;
+        avatar?: string | null;
         href: string;
         seed: string;
         status?: AccountStatus;
@@ -20,6 +21,7 @@ const props = withDefaults(
         unread?: number;
     }>(),
     {
+        avatar: null,
         status: 'connected',
         chats: 0,
         unread: 0,
@@ -51,6 +53,7 @@ const statusLabel: Record<AccountStatus, string> = {
             <div class="flex items-start gap-3 pr-8">
                 <div class="relative shrink-0">
                     <Avatar class="size-11">
+                        <AvatarImage v-if="props.avatar" :src="props.avatar" :alt="props.name" class="object-cover" />
                         <AvatarFallback :class="cn('text-sm font-semibold text-white', avatarColor(props.seed))">{{ props.initials }}</AvatarFallback>
                     </Avatar>
                     <span :class="cn('absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-card', dotClass[props.status])" />

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\WhatsApp;
 
 use App\Enums\WhatsAppDeviceStatus;
+use App\Support\S3Url;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -11,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property-read int $id
  * @property-read string $gowa_device_id
  * @property-read string $name
+ * @property-read string|null $avatar_url
  * @property-read string|null $phone_number
  * @property-read WhatsAppDeviceStatus $status
  * @property-read Carbon|null $last_connected_at
@@ -28,6 +30,7 @@ class DeviceResource extends JsonResource
             'id' => $this->id,
             'gowa_device_id' => $this->gowa_device_id,
             'name' => $this->name,
+            'avatar_url' => S3Url::sign($this->avatar_url),
             'phone_number' => $this->phone_number,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
