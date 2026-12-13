@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ChevronDown } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import ImagePicker from '@/components/ImagePicker.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { contactStatuses } from '@/lib/contact-status';
+import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
+import { contactStatus, contactStatuses } from '@/lib/contact-status';
 import type { ContactStatus, WhatsAppContact } from '@/types/contacts';
 
 const props = defineProps<{
@@ -18,37 +22,59 @@ const emit = defineEmits<{
     (e: 'save', value: WhatsAppContact): void;
 }>();
 
+const formatter = useWhatsAppFormat();
+
 const name = ref('');
+const avatarUrl = ref<string | null>(null);
 const phone = ref('');
 const company = ref('');
 const email = ref('');
 const status = ref<ContactStatus>('lead');
 const notes = ref('');
 
+const initials = computed(() => formatter.initials(name.value || props.contact?.name || ''));
+const selectedStatus = computed(() => contactStatus(status.value));
+
 watch(
     () => props.open,
     (open) => {
-        if (!open || props.contact === null) {
+        if (!open) {
             return;
         }
 
-        name.value = props.contact.name;
-        phone.value = props.contact.phone ?? '';
-        company.value = props.contact.company ?? '';
-        email.value = props.contact.email ?? '';
-        status.value = props.contact.status;
-        notes.value = props.contact.notes ?? '';
+        name.value = props.contact?.name ?? '';
+        avatarUrl.value = props.contact?.avatar_url ?? null;
+        phone.value = props.contact?.phone ?? '';
+        company.value = props.contact?.company ?? '';
+        email.value = props.contact?.email ?? '';
+        status.value = props.contact?.status ?? 'lead';
+        notes.value = props.contact?.notes ?? '';
     },
 );
 
 function submit(): void {
-    if (props.contact === null || name.value.trim() === '') {
+    if (name.value.trim() === '') {
         return;
     }
 
+    const base: WhatsAppContact = props.contact ?? {
+        id: Date.now(),
+        name: '',
+        avatar_url: null,
+        phone: null,
+        email: null,
+        company: null,
+        status: 'lead',
+        labels: [],
+        notes: null,
+        last_contact_at: null,
+        chat_url: null,
+    };
+
     emit('save', {
-        ...props.contact,
+        ...base,
         name: name.value.trim(),
+        avatar_url: avatarUrl.value,
         phone: phone.value.trim() === '' ? null : phone.value.trim(),
         company: company.value.trim() === '' ? null : company.value.trim(),
         email: email.value.trim() === '' ? null : email.value.trim(),
@@ -63,11 +89,13 @@ function submit(): void {
     <Dialog :open="props.open" @update:open="emit('update:open', $event)">
         <DialogContent class="sm:max-w-lg">
             <DialogHeader>
-                <DialogTitle>Edit kontak</DialogTitle>
-                <DialogDescription>Perbarui informasi kontak ini.</DialogDescription>
+                <DialogTitle>{{ props.contact ? 'Edit kontak' : 'Tambah kontak' }}</DialogTitle>
+                <DialogDescription>{{ props.contact ? 'Perbarui informasi kontak ini.' : 'Tambahkan kontak baru ke daftar.' }}</DialogDescription>
             </DialogHeader>
 
             <form class="flex flex-col gap-4" @submit.prevent="submit">
+                <ImagePicker v-model="avatarUrl" :aspect-ratio="1" folder="contacts" :fallback-text="initials" />
+
                 <div class="grid gap-2">
                     <Label for="contact-name">Nama</Label>
                     <Input id="contact-name" v-model="name" placeholder="Nama kontak" />
@@ -91,12 +119,23 @@ function submit(): void {
                     </div>
                     <div class="grid gap-2">
                         <Label for="contact-status">Status</Label>
-                        <select
-                            id="contact-status"
-                            v-model="status"
-                            class="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                            <option v-for="option in contactStatuses" :key="option.value" :value="option.value">{{ option.label }}</option>
-                        </select>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button id="contact-status" variant="ghost" type="button" class="h-9 w-full justify-between rounded-3xl border border-transparent bg-input/50 px-3 py-1 font-normal hover:bg-input/70">
+                                    <span>{{ selectedStatus.label }}</span>
+                                    <ChevronDown class="size-4 text-muted-foreground" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" class="w-[var(--reka-dropdown-menu-trigger-width)] rounded-xl">
+                                <DropdownMenuItem
+                                    v-for="option in contactStatuses"
+                                    :key="option.value"
+                                    :class="status === option.value ? 'bg-accent' : ''"
+                                    @select="status = option.value">
+                                    {{ option.label }}
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
                 </div>
 

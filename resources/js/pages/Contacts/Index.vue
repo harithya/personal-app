@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import { Check, ListFilter, RotateCcw, Settings2 } from '@lucide/vue';
-import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhTrash, PhUsersThree } from '@phosphor-icons/vue';
+import { PhCheckSquare, PhMagnifyingGlass, PhPencilSimple, PhPlus, PhTrash, PhUsersThree } from '@phosphor-icons/vue';
 import AppShell from '@/components/AppShell.vue';
 import ContactDetail from '@/components/contacts/ContactDetail.vue';
 import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
@@ -261,13 +261,25 @@ function toggleAll(): void {
     selectMode.value = next.size > 0;
 }
 
+function openCreate(): void {
+    editTarget.value = null;
+    editOpen.value = true;
+}
+
 function openEdit(contact: WhatsAppContact): void {
     editTarget.value = contact;
     editOpen.value = true;
 }
 
 function saveContact(updated: WhatsAppContact): void {
-    contacts.value = contacts.value.map((contact) => (contact.id === updated.id ? updated : contact));
+    const exists = contacts.value.some((contact) => contact.id === updated.id);
+
+    if (exists) {
+        contacts.value = contacts.value.map((contact) => (contact.id === updated.id ? updated : contact));
+    } else {
+        contacts.value = [updated, ...contacts.value];
+        selectedId.value = updated.id;
+    }
 }
 
 function openDelete(contact: WhatsAppContact): void {
@@ -333,6 +345,13 @@ function lastContact(value: string | null): string {
     <Head title="Kontak" />
 
     <AppShell title="Kontak" :padded="false" full-height>
+        <template #actions>
+            <Button size="sm" type="button" class="gap-1" @click="openCreate">
+                <PhPlus class="size-3.5" />
+                Tambah kontak
+            </Button>
+        </template>
+
         <div class="relative flex min-h-0 flex-1">
             <aside :class="cn('flex min-h-0 w-full flex-col border-r lg:w-[45rem]', detailOpen && 'hidden lg:flex')">
                 <div class="border-b px-3 py-3">

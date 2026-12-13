@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { PhArrowLeft, PhBuildingOffice, PhChatCircleDots, PhEnvelopeSimple, PhPhone } from '@phosphor-icons/vue';
+import { PhArrowLeft, PhBuildingOffice, PhChatCircleDots, PhClock, PhEnvelopeSimple, PhPhone } from '@phosphor-icons/vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { avatarColor } from '@/lib/avatar-color';
@@ -42,16 +42,14 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                             </AvatarFallback>
                         </Avatar>
                         <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h2 class="truncate text-xl font-semibold">{{ props.contact.name }}</h2>
+                            <h2 class="truncate text-xl font-semibold">{{ props.contact.name }}</h2>
+                            <div class="mt-1">
                                 <ContactStatusBadge :status="props.contact.status" />
                             </div>
-                            <p v-if="props.contact.company" class="mt-1 truncate text-sm text-muted-foreground">{{ props.contact.company }}</p>
-                            <p class="mt-0.5 text-xs text-muted-foreground">Terakhir dihubungi {{ props.lastContact }}</p>
                         </div>
                     </div>
 
-                    <Button v-if="props.contact.chat_url" as-child class="shrink-0">
+                    <Button v-if="props.contact.chat_url" variant="secondary" as-child class="shrink-0">
                         <Link :href="props.contact.chat_url">
                             <PhChatCircleDots weight="duotone" />
                             Buka chat
@@ -84,6 +82,13 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                             <div class="min-w-0">
                                 <dt class="text-xs text-muted-foreground">Organisasi</dt>
                                 <dd class="mt-0.5 truncate text-sm">{{ props.contact.company ?? 'Belum diisi' }}</dd>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3 px-4 py-3">
+                            <PhClock weight="duotone" :size="18" class="mt-0.5 shrink-0 text-muted-foreground" />
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">Terakhir dihubungi</dt>
+                                <dd class="mt-0.5 truncate text-sm">{{ props.lastContact }}</dd>
                             </div>
                         </div>
                     </dl>
