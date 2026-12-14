@@ -347,7 +347,7 @@ const pipelineChartConfig = computed<ChartConfig>(() =>
                     </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger as-child>
-                            <Button variant="secondary" size="sm" class="h-8 shrink-0 gap-1.5 text-xs">
+                            <Button variant="secondary" class="shrink-0 gap-1.5 text-xs">
                                 <span>{{ selectedChannel === 'all' ? 'Semua Channel' : selectedChannel }}</span>
                                 <ChevronDown class="size-3.5 text-muted-foreground" />
                             </Button>
