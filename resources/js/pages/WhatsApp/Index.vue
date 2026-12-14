@@ -638,6 +638,36 @@ const mentionResults = computed(() => {
 
 const mentionMenuOpen = computed(() => mentionToken.value !== null && !mentionDismissed.value);
 
+const mentionNameByNumber = computed(() => {
+    const map = new Map<string, string>();
+    for (const member of chatInfo.value?.participants ?? []) {
+        const displayName = member.name?.trim();
+        if (!displayName) {
+            continue;
+        }
+        const jidNumber = member.jid.split('@')[0]?.trim();
+        if (jidNumber) {
+            map.set(jidNumber, displayName);
+        }
+        const phoneDigits = member.phone?.replace(/\D+/g, '');
+        if (phoneDigits) {
+            map.set(phoneDigits, displayName);
+        }
+    }
+    return map;
+});
+
+function formatMessageText(text: string): string {
+    if (mentionNameByNumber.value.size === 0) {
+        return text;
+    }
+
+    return text.replace(/@(\d{5,})/g, (match, digits: string) => {
+        const name = mentionNameByNumber.value.get(digits);
+        return name ? `@${name}` : match;
+    });
+}
+
 watch(mentionResults, () => {
     mentionIndex.value = 0;
 });
@@ -2022,8 +2052,8 @@ function onPaste(event: ClipboardEvent): void {
                                         <span class="min-w-0 flex-1 truncate text-sm">{{ message.media_filename ?? 'Dokumen' }}</span>
                                         <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ formatter.fileSize(message.media_size) }}</span>
                                     </a>
-                                    <MessageText v-else class="text-sm" :text="message.body ?? `[${message.type}]`" :outgoing="message.is_outgoing" :preview="!isMediaMessage(message)" />
-                                    <MessageText v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm" :text="message.body" :outgoing="message.is_outgoing" :preview="false" />
+                                    <MessageText v-else class="text-sm" :text="message.body ? formatMessageText(message.body) : `[${message.type}]`" :outgoing="message.is_outgoing" :preview="!isMediaMessage(message)" />
+                                    <MessageText v-if="isMediaMessage(message) && message.body" class="mt-1 text-sm" :text="formatMessageText(message.body)" :outgoing="message.is_outgoing" :preview="false" />
                                     <span
                                         :class="message.is_outgoing ? 'text-primary-foreground/70 dark:text-muted-foreground' : 'text-muted-foreground'"
                                         class="mt-1 flex items-center justify-end gap-1 text-[10px]">
