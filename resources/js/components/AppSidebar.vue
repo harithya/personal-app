@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { PhChatText } from '@phosphor-icons/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { PhAddressBook, PhBell, PhCaretUpDown, PhChatCircleDots, PhGear, PhHouseLine, PhLightning, PhLockKey, PhMagnifyingGlass, PhPaintBrush, PhSignOut, PhUserCircle } from '@phosphor-icons/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -129,6 +130,67 @@ const commandItems: CommandEntry[] = [
 ];
 
 const searchOpen = ref(false);
+const searchQuery = ref('');
+const searchLoading = ref(false);
+const searchContacts = ref<Array<{ id: number; name: string; phone: string | null; avatar_url: string | null; href: string }>>([]);
+const searchChats = ref<Array<{ id: number; name: string; device_name: string; avatar_url: string | null; href: string }>>([]);
+const searchMessages = ref<Array<{ id: number; chat_name: string; device_name: string; body: string; href: string }>>([]);
+
+let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+let searchAbort: AbortController | null = null;
+
+watch(searchOpen, (isOpen) => {
+    if (!isOpen) {
+        searchQuery.value = '';
+        searchContacts.value = [];
+        searchChats.value = [];
+        searchMessages.value = [];
+    }
+});
+
+watch(searchQuery, (value) => {
+    if (searchDebounce) {
+        clearTimeout(searchDebounce);
+    }
+
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+        searchAbort?.abort();
+        searchContacts.value = [];
+        searchChats.value = [];
+        searchMessages.value = [];
+        searchLoading.value = false;
+        return;
+    }
+
+    searchLoading.value = true;
+    searchDebounce = setTimeout(async () => {
+        searchAbort?.abort();
+        searchAbort = new AbortController();
+
+        try {
+            const response = await fetch(`/app/search?q=${encodeURIComponent(trimmed)}`, {
+                headers: { Accept: 'application/json' },
+                signal: searchAbort.signal,
+            });
+            if (!response.ok) {
+                return;
+            }
+            const data = (await response.json()) as {
+                contacts: typeof searchContacts.value;
+                chats: typeof searchChats.value;
+                messages: typeof searchMessages.value;
+            };
+            searchContacts.value = data.contacts;
+            searchChats.value = data.chats;
+            searchMessages.value = data.messages;
+        } catch {
+            // Ignore aborted requests
+        } finally {
+            searchLoading.value = false;
+        }
+    }, 200);
+});
 
 function runCommand(url: string): void {
     searchOpen.value = false;
@@ -253,9 +315,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         <SidebarRail />
 
         <CommandDialog v-model:open="searchOpen">
-            <CommandInput placeholder="Cari menu atau channel..." />
+            <CommandInput
+                placeholder="Cari menu, channel, kontak, atau pesan..."
+                @input="searchQuery = ($event.target as HTMLInputElement).value" />
             <CommandList>
-                <CommandEmpty>Tidak ada hasil.</CommandEmpty>
+                <CommandEmpty v-if="!searchContacts.length && !searchChats.length && !searchMessages.length">
+                    {{ searchLoading ? 'Mencari...' : 'Tidak ada hasil.' }}
+                </CommandEmpty>
 
                 <CommandGroup heading="Navigasi">
                     <CommandItem v-for="item in commandItems" :key="item.url" :value="`${item.title} ${item.url}`" @select="runCommand(item.url)">
@@ -272,6 +338,60 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                         <span class="truncate">{{ device.name }}</span>
                     </CommandItem>
                 </CommandGroup>
+
+                <div v-if="searchContacts.length > 0" class="overflow-hidden p-1 text-foreground">
+                    <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">Kontak</div>
+                    <button
+                        v-for="contact in searchContacts"
+                        :key="`contact-${contact.id}`"
+                        type="button"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground"
+                        @click="runCommand(contact.href)">
+                        <Avatar class="size-6 shrink-0">
+                            <AvatarImage v-if="contact.avatar_url" :src="contact.avatar_url" :alt="contact.name" />
+                            <AvatarFallback :class="['text-[10px] font-semibold text-white', avatarColor(String(contact.id))]">
+                                {{ contact.name.slice(0, 2).toUpperCase() }}
+                            </AvatarFallback>
+                        </Avatar>
+                        <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ contact.name }}</p>
+                        <span v-if="contact.phone" class="shrink-0 text-xs text-muted-foreground tabular-nums">{{ contact.phone }}</span>
+                    </button>
+                </div>
+
+                <div v-if="searchChats.length > 0" class="overflow-hidden p-1 text-foreground">
+                    <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">Obrolan</div>
+                    <button
+                        v-for="chat in searchChats"
+                        :key="`chat-${chat.id}`"
+                        type="button"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground"
+                        @click="runCommand(chat.href)">
+                        <Avatar class="size-6 shrink-0">
+                            <AvatarImage v-if="chat.avatar_url" :src="chat.avatar_url" :alt="chat.name" />
+                            <AvatarFallback :class="['text-[10px] font-semibold text-white', avatarColor(String(chat.id))]">
+                                {{ chat.name.slice(0, 2).toUpperCase() }}
+                            </AvatarFallback>
+                        </Avatar>
+                        <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ chat.name }}</p>
+                        <span class="shrink-0 text-xs text-muted-foreground">{{ chat.device_name }}</span>
+                    </button>
+                </div>
+
+                <div v-if="searchMessages.length > 0" class="overflow-hidden p-1 text-foreground">
+                    <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">Pesan</div>
+                    <button
+                        v-for="message in searchMessages"
+                        :key="`message-${message.id}`"
+                        type="button"
+                        class="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground"
+                        @click="runCommand(message.href)">
+                        <PhChatText weight="duotone" class="size-4 shrink-0 text-muted-foreground" />
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm">{{ message.body }}</p>
+                            <p class="truncate text-[11px] text-muted-foreground">{{ message.chat_name }} · {{ message.device_name }}</p>
+                        </div>
+                    </button>
+                </div>
             </CommandList>
         </CommandDialog>
     </Sidebar>

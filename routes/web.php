@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Contacts\ContactController;
 use App\Http\Controllers\Contacts\ContactNoteController;
+use App\Http\Controllers\Search\GlobalSearchController;
 use App\Http\Controllers\Contacts\ContactImportController;
 use App\Http\Controllers\Contacts\ContactOrganizationController;
 use App\Http\Controllers\Contacts\ContactStatusController;
@@ -52,6 +53,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/app/dashboard', [DashboardController::class, 'index'])->name('app.dashboard');
 
+    Route::get('/app/search', GlobalSearchController::class)->name('app.search');
     Route::get('/app/contacts', [ContactController::class, 'index'])->name('app.contacts');
     Route::get('/app/contacts/import/template', [ContactImportController::class, 'template'])->name('app.contacts.import.template');
     Route::post('/app/contacts/import', [ContactImportController::class, 'store'])->name('app.contacts.import.store');
