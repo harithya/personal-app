@@ -48,6 +48,11 @@ class ChatContactResource extends JsonResource
                 'organization' => $contact->organization !== null ? (new ContactOrganizationResource($contact->organization))->resolve() : null,
                 'email' => $contact->email,
                 'notes' => $contact->notes,
+                'timeline_notes' => $contact->timelineNotes()->get(['id', 'body', 'created_at'])->map(fn ($note): array => [
+                    'id' => $note->id,
+                    'body' => $note->body,
+                    'created_at' => $note->created_at->toIso8601String(),
+                ])->all(),
             ],
         ];
     }

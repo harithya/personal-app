@@ -148,6 +148,7 @@ export type WhatsAppContact = {
         organization: { id: number; name: string } | null;
         email: string | null;
         notes: string | null;
+        timeline_notes?: import('@/types/contacts').ContactNoteItem[];
     } | null;
 };
 

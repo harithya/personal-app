@@ -41,7 +41,11 @@ class ContactResource extends JsonResource
     public function toArray(Request $request): array
     {
         $link = $this->phone_normalized !== null ? ($this->chatLinks[$this->phone_normalized] ?? null) : null;
-        $avatarUrl = S3Url::sign($this->avatar_url);
+        $rawAvatarUrl = $this->avatar_url;
+        if ($rawAvatarUrl !== null && str_starts_with(ltrim($rawAvatarUrl, '/'), 'app/whatsapp/') && ! str_contains($rawAvatarUrl, 'jid=')) {
+            $rawAvatarUrl = null;
+        }
+        $avatarUrl = S3Url::sign($rawAvatarUrl);
 
         if ($avatarUrl === null && $this->avatarDeviceId !== null && $this->phone_normalized !== null) {
             $avatarUrl = route('app.whatsapp.avatar', [
@@ -58,6 +62,11 @@ class ContactResource extends JsonResource
             'email' => $this->email,
             'avatar_url' => $avatarUrl,
             'notes' => $this->notes,
+            'timeline_notes' => $this->resource->timelineNotes()->get(['id', 'body', 'created_at'])->map(fn ($note): array => [
+                'id' => $note->id,
+                'body' => $note->body,
+                'created_at' => $note->created_at->toIso8601String(),
+            ])->all(),
             'contact_status_id' => $this->contact_status_id,
             'status' => $this->status !== null ? (new ContactStatusResource($this->status))->resolve() : null,
             'contact_organization_id' => $this->contact_organization_id,

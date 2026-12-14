@@ -171,8 +171,8 @@ async function submit(): Promise<void> {
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="contact-notes">Catatan</Label>
-                    <Textarea id="contact-notes" v-model="notes" placeholder="Catatan tentang kontak ini" :disabled="saving" />
+                    <Label for="contact-notes">Deskripsi</Label>
+                    <Textarea id="contact-notes" v-model="notes" placeholder="Deskripsi tentang kontak ini" :disabled="saving" />
                 </div>
 
                 <p v-if="error" class="text-xs text-destructive">{{ error }}</p>

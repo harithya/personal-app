@@ -6,6 +6,7 @@ use App\Models\Concerns\ScopedToAuthenticatedUser;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -61,5 +62,10 @@ class Contact extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(ContactOrganization::class, 'contact_organization_id');
+    }
+
+    public function timelineNotes(): HasMany
+    {
+        return $this->hasMany(ContactNote::class)->latest();
     }
 }

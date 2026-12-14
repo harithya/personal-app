@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Download, FileText, ImageOff, Play } from '@lucide/vue';
-import { PhBuildingOffice, PhEnvelopeSimple, PhPhone, PhUserPlus } from '@phosphor-icons/vue';
+import { PhBuildingOffice, PhEnvelopeSimple, PhPhone, PhPlus, PhUserPlus } from '@phosphor-icons/vue';
 import { computed, ref, watch } from 'vue';
 import ContactEditDialog from '@/components/contacts/ContactEditDialog.vue';
 import ContactStatusBadge from '@/components/contacts/ContactStatusBadge.vue';
+import ContactNotesTimeline from '@/components/contacts/ContactNotesTimeline.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 const formatter = useWhatsAppFormat();
 const chatAvatar = useChatAvatar();
 const failedMedia = ref(new Set<number>());
+const notesTimelineRef = ref<InstanceType<typeof ContactNotesTimeline> | null>(null);
 
 const savedContact = computed(() => props.info?.contact?.contact ?? null);
 const statuses = computed(() => props.info?.statuses ?? []);
@@ -163,11 +165,24 @@ watch(
 
                         <div v-if="!chat?.is_group && savedContact?.notes" class="rounded-xl border bg-card">
                             <div class="border-b px-4 py-3">
-                                <h3 class="text-sm font-medium">Catatan</h3>
+                                <h3 class="text-sm font-medium">Deskripsi</h3>
                             </div>
                             <p class="px-4 py-3 text-sm whitespace-pre-line text-muted-foreground">
                                 {{ savedContact.notes }}
                             </p>
+                        </div>
+
+                        <div v-if="!chat?.is_group && savedContact" class="rounded-xl border bg-card">
+                            <div class="flex items-center justify-between border-b px-4 py-2.5">
+                                <h3 class="text-sm font-medium">Catatan</h3>
+                                <Button type="button" variant="ghost" size="sm" class="h-7 gap-1 px-2 text-xs" @click="notesTimelineRef?.openAddModal()">
+                                    <PhPlus class="size-3.5" />
+                                    Tambah
+                                </Button>
+                            </div>
+                            <div class="p-4">
+                                <ContactNotesTimeline ref="notesTimelineRef" :contact-id="savedContact.id" :notes="savedContact.timeline_notes ?? []" />
+                            </div>
                         </div>
 
                         <div v-if="!chat?.is_group && !savedContact">

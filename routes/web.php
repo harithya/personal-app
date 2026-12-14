@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Contacts\ContactController;
+use App\Http\Controllers\Contacts\ContactNoteController;
 use App\Http\Controllers\Contacts\ContactImportController;
 use App\Http\Controllers\Contacts\ContactOrganizationController;
 use App\Http\Controllers\Contacts\ContactStatusController;
@@ -58,6 +59,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/app/contacts/bulk-delete', [ContactController::class, 'bulkDestroy'])->name('app.contacts.bulk-destroy');
     Route::patch('/app/contacts/{contact}', [ContactController::class, 'update'])->name('app.contacts.update');
     Route::delete('/app/contacts/{contact}', [ContactController::class, 'destroy'])->name('app.contacts.destroy');
+    Route::post('/app/contacts/{contact}/notes', [ContactNoteController::class, 'store'])->name('app.contacts.notes.store');
+    Route::patch('/app/contacts/{contact}/notes/{note}', [ContactNoteController::class, 'update'])->name('app.contacts.notes.update');
+    Route::delete('/app/contacts/{contact}/notes/{note}', [ContactNoteController::class, 'destroy'])->name('app.contacts.notes.destroy');
     Route::post('/app/contacts/statuses', [ContactStatusController::class, 'store'])->name('app.contacts.statuses.store');
     Route::patch('/app/contacts/statuses/{status}', [ContactStatusController::class, 'update'])->name('app.contacts.statuses.update');
     Route::delete('/app/contacts/statuses/{status}', [ContactStatusController::class, 'destroy'])->name('app.contacts.statuses.destroy');

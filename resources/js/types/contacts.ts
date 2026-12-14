@@ -13,6 +13,12 @@ export type ContactOrganizationItem = {
     name: string;
 };
 
+export type ContactNoteItem = {
+    id: number;
+    body: string;
+    created_at: string;
+};
+
 export type WhatsAppContact = {
     id: number;
     name: string;
@@ -21,6 +27,7 @@ export type WhatsAppContact = {
     email: string | null;
     avatar_url: string | null;
     notes: string | null;
+    timeline_notes?: ContactNoteItem[];
     contact_status_id: number | null;
     status: ContactStatusItem | null;
     contact_organization_id: number | null;
