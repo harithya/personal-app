@@ -10,6 +10,8 @@ import { http } from '@/lib/http';
 import { notifications as whatsappNotificationsRoute } from '@/routes/app/whatsapp';
 import { cn } from 'cn';
 
+const sidebarDefaultOpen = typeof document === 'undefined' ? true : !document.cookie.includes('sidebar_state=false');
+
 const props = withDefaults(
     defineProps<{
         title?: string;
@@ -62,7 +64,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <SidebarProvider :class="cn(props.fullHeight && 'h-svh overflow-hidden')">
+    <SidebarProvider :default-open="sidebarDefaultOpen" :class="cn(props.fullHeight && 'h-svh overflow-hidden')">
         <AppSidebar />
         <SidebarInset>
             <header class="flex h-16 shrink-0 items-center gap-2 border-b px-4">
