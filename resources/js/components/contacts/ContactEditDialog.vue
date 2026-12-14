@@ -150,11 +150,14 @@ async function submit(): Promise<void> {
                         <DropdownMenu>
                             <DropdownMenuTrigger as-child>
                                 <Button id="contact-status" variant="ghost" type="button" :disabled="saving" class="h-9 w-full justify-between rounded-3xl border border-transparent bg-input/50 px-3 py-1 font-normal hover:bg-input/70">
-                                    <span class="truncate">{{ selectedStatus?.name ?? 'Pilih status' }}</span>
+                                    <span class="truncate">{{ selectedStatus?.name ?? 'Tanpa status' }}</span>
                                     <ChevronDown class="size-4 shrink-0 text-muted-foreground" />
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" class="w-[var(--reka-dropdown-menu-trigger-width)] rounded-xl">
+                                <DropdownMenuItem :class="contactStatusId === null ? 'bg-accent' : ''" @select="contactStatusId = null">
+                                    Tanpa status
+                                </DropdownMenuItem>
                                 <DropdownMenuItem
                                     v-for="option in props.statuses"
                                     :key="option.id"

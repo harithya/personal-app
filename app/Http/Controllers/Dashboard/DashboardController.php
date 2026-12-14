@@ -106,7 +106,7 @@ class DashboardController extends Controller
             ->whereIn('whatsapp_device_id', $deviceIds)
             ->whereNull('archived_at')
             ->whereNotNull('last_message_at')
-            ->with('device:id,user_id,gowa_device_id,name')
+            ->with('device:id,user_id,gowa_device_id,name,status')
             ->orderByDesc('last_message_at')
             ->limit(10)
             ->get()
@@ -117,7 +117,11 @@ class DashboardController extends Controller
                     'id' => $chat->id,
                     'jid' => $chat->jid,
                     'name' => $contact?->name ?? $chat->name,
-                    'avatar_url' => $contact?->avatar_url !== null ? S3Url::sign($contact->avatar_url) : null,
+                    'avatar_url' => $contact?->avatar_url !== null
+                        ? S3Url::sign($contact->avatar_url)
+                        : ($chat->device !== null && $chat->device->isConnected()
+                            ? route('app.whatsapp.avatar', ['device' => $chat->device->gowa_device_id, 'jid' => $chat->jid])
+                            : null),
                     'contact_status' => $contact?->status !== null ? (new ContactStatusResource($contact->status))->resolve() : null,
                     'is_group' => (bool) $chat->is_group,
                     'unread_count' => (int) $chat->unread_count,

@@ -9,6 +9,7 @@ use App\Http\Resources\Contacts\ContactOrganizationResource;
 use App\Http\Resources\Contacts\ContactResource;
 use App\Http\Resources\Contacts\ContactStatusResource;
 use App\Models\Contact;
+use App\Models\WhatsAppDevice;
 use App\Repositories\Contacts\ContactRepository;
 use App\Services\Contacts\ContactService;
 use Illuminate\Http\JsonResponse;
@@ -31,9 +32,13 @@ class ContactController extends Controller
         $organizations = $this->repository->organizationsForUser($user);
         $contacts = $this->repository->forUser($user);
         $chatLinks = $this->repository->chatLinksForUser($user);
+        $avatarDeviceId = WhatsAppDevice::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'connected')
+            ->value('gowa_device_id');
 
         return Inertia::render('Contacts/Index', [
-            'contacts' => $contacts->map(fn (Contact $contact): array => (new ContactResource($contact, $chatLinks))->resolve())->all(),
+            'contacts' => $contacts->map(fn (Contact $contact): array => (new ContactResource($contact, $chatLinks, $avatarDeviceId))->resolve())->all(),
             'statuses' => ContactStatusResource::collection($statuses)->resolve(),
             'organizations' => ContactOrganizationResource::collection($organizations)->resolve(),
         ]);
@@ -44,9 +49,13 @@ class ContactController extends Controller
         $user = $request->user();
         $contact = $this->service->create($user, $request->validated());
         $chatLinks = $this->repository->chatLinksForUser($user);
+        $avatarDeviceId = WhatsAppDevice::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'connected')
+            ->value('gowa_device_id');
 
         return response()->json([
-            'contact' => (new ContactResource($contact, $chatLinks))->resolve(),
+            'contact' => (new ContactResource($contact, $chatLinks, $avatarDeviceId))->resolve(),
         ], 201);
     }
 
@@ -54,9 +63,13 @@ class ContactController extends Controller
     {
         $contact = $this->service->update($contact, $request->validated());
         $chatLinks = $this->repository->chatLinksForUser($request->user());
+        $avatarDeviceId = WhatsAppDevice::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'connected')
+            ->value('gowa_device_id');
 
         return response()->json([
-            'contact' => (new ContactResource($contact, $chatLinks))->resolve(),
+            'contact' => (new ContactResource($contact, $chatLinks, $avatarDeviceId))->resolve(),
         ]);
     }
 

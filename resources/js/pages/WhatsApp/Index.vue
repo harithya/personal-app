@@ -1651,7 +1651,7 @@ function onPaste(event: ClipboardEvent): void {
         </AlertDialog>
 
         <div v-if="!selectedAccount" class="flex h-full min-h-0 flex-col">
-            <Tabs :model-value="filter" class="flex-col gap-0 border-b" @update:model-value="setFilter">
+            <Tabs :model-value="filter" class="flex-col gap-0" @update:model-value="setFilter">
                 <div class="flex h-14 shrink-0 items-center px-4">
                     <TabsList>
                         <TabsTrigger v-for="option in deviceFilterOptions" :key="option.value" :value="option.value" class="text-xs">

@@ -27,8 +27,11 @@ class ContactResource extends JsonResource
     /**
      * @param  array<string, array{chat_url: string, last_contact_at: Carbon|null}>  $chatLinks
      */
-    public function __construct(mixed $resource, private readonly array $chatLinks = [])
-    {
+    public function __construct(
+        mixed $resource,
+        private readonly array $chatLinks = [],
+        private readonly ?string $avatarDeviceId = null,
+    ) {
         parent::__construct($resource);
     }
 
@@ -38,6 +41,14 @@ class ContactResource extends JsonResource
     public function toArray(Request $request): array
     {
         $link = $this->phone_normalized !== null ? ($this->chatLinks[$this->phone_normalized] ?? null) : null;
+        $avatarUrl = S3Url::sign($this->avatar_url);
+
+        if ($avatarUrl === null && $this->avatarDeviceId !== null && $this->phone_normalized !== null) {
+            $avatarUrl = route('app.whatsapp.avatar', [
+                'device' => $this->avatarDeviceId,
+                'jid' => $this->phone_normalized.'@s.whatsapp.net',
+            ]);
+        }
 
         return [
             'id' => $this->id,
@@ -45,7 +56,7 @@ class ContactResource extends JsonResource
             'phone' => $this->phone,
             'phone_normalized' => $this->phone_normalized,
             'email' => $this->email,
-            'avatar_url' => S3Url::sign($this->avatar_url),
+            'avatar_url' => $avatarUrl,
             'notes' => $this->notes,
             'contact_status_id' => $this->contact_status_id,
             'status' => $this->status !== null ? (new ContactStatusResource($this->status))->resolve() : null,
