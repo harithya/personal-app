@@ -56,6 +56,29 @@ test('contacts support update, delete, bulk delete, statuses, and organizations'
         ->assertCreated();
     $statusId = $statusResponse->json('status.id');
 
+    $hexStatus = $this->actingAs($user)
+        ->postJson('/app/contacts/statuses', [
+            'name' => 'Enterprise',
+            'color' => '#10B981',
+        ])
+        ->assertCreated()
+        ->assertJsonPath('status.hex', '#10b981');
+
+    $this->actingAs($user)
+        ->patchJson('/app/contacts/statuses/'.$hexStatus->json('status.id'), [
+            'name' => 'Enterprise Plus',
+            'color' => 'red',
+        ])
+        ->assertOk()
+        ->assertJsonPath('status.hex', '#ef4444');
+
+    $this->actingAs($user)
+        ->postJson('/app/contacts/statuses', [
+            'name' => 'Invalid Color',
+            'color' => 'not-a-color',
+        ])
+        ->assertUnprocessable();
+
     $orgResponse = $this->actingAs($user)
         ->postJson('/app/contacts/organizations', [
             'name' => 'PT Maju Jaya',

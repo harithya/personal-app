@@ -1,11 +1,9 @@
-import type { WhatsAppLabelColor } from './whatsapp';
-
 export type ContactStatus = 'lead' | 'prospect' | 'customer' | 'vip' | 'churn';
 
 export type ContactStatusItem = {
     id: number;
     name: string;
-    color: WhatsAppLabelColor;
+    color: string;
     hex: string;
     sort_order: number;
 };

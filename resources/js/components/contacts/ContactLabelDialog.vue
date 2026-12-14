@@ -5,10 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import LabelColorPicker from '@/components/whatsapp/LabelColorPicker.vue';
 import { http } from '@/lib/http';
 import type { ContactStatusItem } from '@/types/contacts';
-import type { WhatsAppLabelColor } from '@/types/whatsapp';
 
 const props = withDefaults(
     defineProps<{
@@ -33,10 +31,10 @@ const emit = defineEmits<{
 const draftLabels = ref<ContactStatusItem[]>([]);
 const creating = ref(false);
 const draftName = ref('');
-const draftColor = ref<WhatsAppLabelColor>('blue');
+const draftColor = ref('#3b82f6');
 const editingId = ref<number | null>(null);
 const editName = ref('');
-const editColor = ref<WhatsAppLabelColor>('blue');
+const editColor = ref('#3b82f6');
 const busy = ref(false);
 
 function resetForm(): void {
@@ -60,7 +58,7 @@ function startCreate(): void {
     creating.value = true;
     editingId.value = null;
     draftName.value = '';
-    draftColor.value = 'blue';
+    draftColor.value = '#3b82f6';
 }
 
 async function create(): Promise<void> {
@@ -88,7 +86,7 @@ async function create(): Promise<void> {
 function startEdit(label: ContactStatusItem): void {
     editingId.value = label.id;
     editName.value = label.name;
-    editColor.value = label.color;
+    editColor.value = label.hex;
     creating.value = false;
 }
 
@@ -156,7 +154,11 @@ function close(): void {
                     <li v-for="label in draftLabels" :key="label.id" class="group px-3 py-2 transition-colors hover:bg-muted/60">
                         <div v-if="editingId === label.id" class="py-1">
                             <div class="flex items-center gap-2">
-                                <LabelColorPicker v-model="editColor" />
+                                <input
+                                    v-model="editColor"
+                                    type="color"
+                                    aria-label="Pilih warna status"
+                                    class="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-black/10 bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0" />
                                 <Input v-model="editName" class="h-7 flex-1 text-sm" maxlength="40" :disabled="busy" @keydown.enter.prevent="saveEdit" @keydown.esc.prevent="resetForm" />
                                 <Button variant="ghost" size="icon-xs" type="button" :disabled="busy" aria-label="Simpan perubahan" @click="saveEdit">
                                     <Check />
@@ -198,7 +200,11 @@ function close(): void {
                 </ul>
 
                 <div v-if="creating" class="flex items-center gap-2.5 px-3 py-2">
-                    <LabelColorPicker v-model="draftColor" />
+                    <input
+                        v-model="draftColor"
+                        type="color"
+                        aria-label="Pilih warna status"
+                        class="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-black/10 bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0" />
                     <Input v-model="draftName" class="h-7 flex-1 text-sm" :placeholder="`${props.itemLabel} baru`" maxlength="40" autofocus :disabled="busy" @keydown.enter.prevent="create" />
                     <Button variant="ghost" size="icon-xs" type="button" :disabled="busy || draftName.trim() === ''" :aria-label="`Tambah ${props.itemLabel.toLowerCase()}`" @click="create">
                         <Check />
