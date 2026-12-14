@@ -1682,7 +1682,7 @@ function onPaste(event: ClipboardEvent): void {
 
         <div v-if="!selectedAccount" class="flex h-full min-h-0 flex-col">
             <Tabs :model-value="filter" class="flex-col gap-0" @update:model-value="setFilter">
-                <div class="flex shrink-0 items-center px-4 pt-3 pb-1">
+                <div class="flex shrink-0 items-center px-4 pt-4 pb-2">
                     <TabsList>
                         <TabsTrigger v-for="option in deviceFilterOptions" :key="option.value" :value="option.value" class="text-xs">
                             {{ option.label }}
