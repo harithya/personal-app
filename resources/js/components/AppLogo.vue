@@ -18,6 +18,6 @@ const props = withDefaults(
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" :class="cn('size-6 shrink-0', !showText && 'size-4')" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" />
         </svg>
-        <span v-if="showText" class="text-base font-bold tracking-tight">Acme Inc.</span>
+        <span v-if="showText" class="text-base font-bold tracking-tight">Kaiwa Inc.</span>
     </div>
 </template>
