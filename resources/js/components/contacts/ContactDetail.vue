@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { PhArrowLeft, PhBuildingOffice, PhChatCircleDots, PhClock, PhEnvelopeSimple, PhPhone } from '@phosphor-icons/vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import { PhArrowLeft, PhBuildingOffice, PhCaretDown, PhChatCircleDots, PhClock, PhEnvelopeSimple, PhPhone } from '@phosphor-icons/vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { avatarColor } from '@/lib/avatar-color';
 import { cn } from 'cn';
 import type { WhatsAppContact } from '@/types/contacts';
@@ -20,6 +28,17 @@ const emit = defineEmits<{
 }>();
 
 const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
+
+const page = usePage();
+const devices = computed(() => (page.props.sidebarDevices ?? []) as Array<{ gowa_device_id: string; name: string; avatar_url: string | null; is_connected: boolean }>);
+
+function chatHref(deviceId: string): string {
+    if (props.contact.phone_normalized) {
+        return `/app/whatsapp/${deviceId}/chat/${encodeURIComponent(`${props.contact.phone_normalized}@s.whatsapp.net`)}`;
+    }
+
+    return `/app/whatsapp/${deviceId}`;
+}
 </script>
 
 <template>
@@ -49,12 +68,30 @@ const phone = computed(() => props.contact.phone ?? 'Nomor belum tersedia');
                         </div>
                     </div>
 
-                    <Button variant="secondary" as-child class="shrink-0">
-                        <Link :href="props.contact.chat_url ?? '/app/whatsapp'">
-                            <PhChatCircleDots weight="duotone" />
-                            Buka chat
-                        </Link>
-                    </Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button variant="secondary" class="shrink-0">
+                                <PhChatCircleDots weight="duotone" />
+                                Buka chat
+                                <PhCaretDown class="size-3.5 text-muted-foreground" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" class="w-56 rounded-xl">
+                            <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">Pilih perangkat WhatsApp</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <template v-if="devices.length">
+                                <DropdownMenuItem v-for="device in devices" :key="device.gowa_device_id" as-child>
+                                    <Link :href="chatHref(device.gowa_device_id)" class="flex items-center justify-between gap-2">
+                                        <span class="truncate">{{ device.name }}</span>
+                                        <span class="size-2 shrink-0 rounded-full" :class="device.is_connected ? 'bg-emerald-500' : 'bg-muted-foreground/40'" />
+                                    </Link>
+                                </DropdownMenuItem>
+                            </template>
+                            <DropdownMenuItem v-else as-child>
+                                <Link href="/app/whatsapp">Kelola perangkat WhatsApp</Link>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
 
                 <div class="rounded-xl border bg-card">
