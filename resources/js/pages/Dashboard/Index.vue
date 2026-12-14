@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { ArrowUpRight, MessageCircle, Users } from '@lucide/vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ArrowUpRight, ChevronDown, MessageCircle, Users } from '@lucide/vue';
 import { Donut } from '@unovis/ts';
 import { VisArea, VisAxis, VisDonut, VisLine, VisSingleContainer, VisXYContainer } from '@unovis/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AppShell from '@/components/AppShell.vue';
 import ContactStatusBadge from '@/components/contacts/ContactStatusBadge.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChartContainer, ChartCrosshair, ChartTooltip, ChartTooltipContent, componentToString, type ChartConfig } from '@/components/ui/chart';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useWhatsAppFormat } from '@/composables/useWhatsAppFormat';
@@ -64,6 +65,25 @@ const props = defineProps<{
 }>();
 
 const formatter = useWhatsAppFormat();
+
+const selectedChannel = ref<string>('all');
+const channelOptions = computed(() => {
+    const names = new Set<string>();
+    for (const chat of props.recentChats) {
+        if (chat.device_name) {
+            names.add(chat.device_name);
+        }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+});
+
+const filteredRecentChats = computed(() => {
+    if (selectedChannel.value === 'all') {
+        return props.recentChats;
+    }
+
+    return props.recentChats.filter((chat) => chat.device_name === selectedChannel.value);
+});
 
 const totalMessages7d = computed(() => props.stats.messages_7d_incoming + props.stats.messages_7d_outgoing);
 
@@ -320,13 +340,35 @@ const pipelineChartConfig = computed<ChartConfig>(() =>
             </div>
 
             <Card class="shadow-none">
-                <CardHeader>
-                    <CardTitle>Percakapan Terbaru</CardTitle>
-                    <CardDescription>Pantau percakapan masuk terbaru dari seluruh channel WhatsApp.</CardDescription>
+                <CardHeader class="flex flex-row items-start justify-between gap-4">
+                    <div>
+                        <CardTitle>Percakapan Terbaru</CardTitle>
+                        <CardDescription>Pantau percakapan masuk terbaru dari seluruh channel WhatsApp.</CardDescription>
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button variant="secondary" size="sm" class="h-8 shrink-0 gap-1.5 text-xs">
+                                <span>{{ selectedChannel === 'all' ? 'Semua Channel' : selectedChannel }}</span>
+                                <ChevronDown class="size-3.5 text-muted-foreground" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" class="w-44 rounded-xl">
+                            <DropdownMenuItem :class="selectedChannel === 'all' ? 'bg-accent' : ''" @select="selectedChannel = 'all'">
+                                Semua Channel
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                v-for="channel in channelOptions"
+                                :key="channel"
+                                :class="selectedChannel === channel ? 'bg-accent' : ''"
+                                @select="selectedChannel = channel">
+                                {{ channel }}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </CardHeader>
 
                 <CardContent>
-                    <Table v-if="recentChats.length > 0">
+                    <Table v-if="filteredRecentChats.length > 0">
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Kontak / Grup</TableHead>
@@ -336,9 +378,9 @@ const pipelineChartConfig = computed<ChartConfig>(() =>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow v-for="chat in recentChats" :key="chat.id">
+                            <TableRow v-for="chat in filteredRecentChats" :key="chat.id" class="cursor-pointer" @click="router.visit(chat.href)">
                                 <TableCell>
-                                    <Link :href="chat.href" class="flex items-center gap-3">
+                                    <div class="flex items-center gap-3">
                                         <Avatar class="size-9 shrink-0">
                                             <AvatarImage v-if="chat.avatar_url" :src="chat.avatar_url" alt="" class="object-cover" />
                                             <AvatarFallback :class="cn('text-xs font-semibold text-white', avatarColor(chat.jid))">
@@ -350,7 +392,7 @@ const pipelineChartConfig = computed<ChartConfig>(() =>
                                             <ContactStatusBadge v-if="chat.contact_status" :status="chat.contact_status" />
                                             <Badge v-if="chat.unread_count > 0" class="tabular-nums">{{ chat.unread_count }}</Badge>
                                         </div>
-                                    </Link>
+                                    </div>
                                 </TableCell>
                                 <TableCell class="max-w-xs truncate text-muted-foreground">
                                     {{ chat.last_message_preview ?? '—' }}
