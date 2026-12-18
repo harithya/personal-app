@@ -1917,7 +1917,7 @@ function onPaste(event: ClipboardEvent): void {
                 </ScrollArea>
             </aside>
 
-            <section v-if="selectedChat" class="flex min-w-0 flex-1 flex-col">
+            <section v-if="selectedChat" class="flex min-w-0 flex-1 flex-col overflow-hidden">
                 <div class="flex h-14 shrink-0 items-center gap-3 border-b px-4">
                     <Button
                         v-if="selectedAccount"
@@ -1968,11 +1968,11 @@ function onPaste(event: ClipboardEvent): void {
                     </Button>
                 </div>
 
-                <div ref="messageViewport" class="min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden" @scroll="onChatScroll">
-                    <div class="flex flex-col gap-2 p-4">
+                <div ref="messageViewport" class="min-h-0 min-w-0 flex-1 [scrollbar-width:none] overflow-x-hidden overflow-y-auto [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden" @scroll="onChatScroll">
+                    <div class="flex min-w-0 flex-col gap-2 p-4">
                         <p v-if="messageList.length === 0" class="py-12 text-center text-xs text-muted-foreground">Belum ada pesan tersimpan untuk percakapan ini.</p>
                         <p v-else-if="isSearchingMessages && visibleMessages.length === 0" class="py-12 text-center text-xs text-muted-foreground">Tidak ada pesan yang cocok.</p>
-                        <div v-for="(message, index) in visibleMessages" :key="message.id" :class="message.is_outgoing ? 'justify-end' : 'justify-start'" class="flex items-start gap-2">
+                        <div v-for="(message, index) in visibleMessages" :key="message.id" :class="message.is_outgoing ? 'justify-end' : 'justify-start'" class="flex min-w-0 items-start gap-2">
                             <Avatar v-if="showGroupSender(message, index)" class="size-7 shrink-0">
                                 <AvatarImage v-if="senderAvatar(message)" :src="senderAvatar(message) ?? ''" alt="" />
                                 <AvatarFallback class="text-[10px]">{{ senderInitials(message) }}</AvatarFallback>
