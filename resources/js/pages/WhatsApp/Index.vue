@@ -1986,7 +1986,7 @@ function onPaste(event: ClipboardEvent): void {
                                                 ? 'rounded-br-sm bg-primary text-primary-foreground dark:bg-primary/10 dark:text-foreground dark:ring-1 dark:ring-primary/15'
                                                 : 'rounded-bl-sm bg-muted text-foreground',
                                         ]"
-                                        class="min-w-0 rounded-2xl px-3 py-2 break-words select-text">
+                                        class="min-w-0 overflow-hidden rounded-2xl px-3 py-2 break-words [overflow-wrap:anywhere] select-text">
                                     <p v-if="showGroupSender(message, index)" class="mb-0.5 text-xs font-semibold text-foreground/80">
                                         {{ senderLabel(message) }}
                                     </p>

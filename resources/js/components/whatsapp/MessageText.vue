@@ -75,7 +75,7 @@ const firstUrl = computed(() => parts.value.find((part) => part.type === 'link')
 
 <template>
     <div class="min-w-0">
-        <p class="break-words whitespace-pre-line">
+        <p class="break-words [overflow-wrap:anywhere] whitespace-pre-line">
             <template v-for="(part, index) in parts" :key="index">
                 <a
                     v-if="part.type === 'link'"
