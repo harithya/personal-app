@@ -33,11 +33,16 @@ class ChatContactResource extends JsonResource
             ? app(ContactLookupService::class)->resolveForChat($this->resource)
             : null;
 
+        $rawAvatarUrl = $contact?->avatar_url;
+        if ($rawAvatarUrl !== null && str_starts_with(ltrim($rawAvatarUrl, '/'), 'app/whatsapp/') && ! str_contains($rawAvatarUrl, 'jid=')) {
+            $rawAvatarUrl = null;
+        }
+
         return [
             'id' => $this->id,
             'jid' => $this->jid,
             'name' => $contact?->name ?? $this->name,
-            'avatar_url' => $contact?->avatar_url !== null ? S3Url::sign($contact->avatar_url) : null,
+            'avatar_url' => $rawAvatarUrl !== null ? S3Url::sign($rawAvatarUrl) : null,
             'is_group' => (bool) $this->is_group,
             'phone' => $this->phoneFromJid($this->jid),
             'unread_count' => (int) $this->unread_count,
